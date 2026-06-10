@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#1f3d2b" />
+<title>Larder &mdash; weekly meal planner</title>
+<link rel="manifest" href="manifest.json" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+<style>
+:root{
+  --paper:#faf7f0; --card:#fffdf8; --ink:#1c1b18; --basil:#1f3d2b; --herb:#356148;
+  --coral:#dd512f; --butter:#f2b32e; --line:#e7e1d4; --muted:#6f6a5f; --shadow:0 1px 2px rgba(28,27,24,.06),0 8px 24px rgba(28,27,24,.06);
+  --display:"Bricolage Grotesque",system-ui,-apple-system,Segoe UI,sans-serif;
+  --body:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"Space Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:var(--body);color:var(--ink);background:var(--paper);line-height:1.5;-webkit-font-smoothing:antialiased}
+button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--butter);outline-offset:2px;border-radius:6px}
+h1,h2,h3{font-family:var(--display);font-weight:800;letter-spacing:-.01em;margin:0}
+.mono{font-family:var(--mono)}
+
+/* App bar */
+.bar{position:sticky;top:0;z-index:30;background:var(--basil);color:#f3efe4;padding:14px 18px;display:flex;align-items:center;gap:14px;padding-top:max(14px,env(safe-area-inset-top))}
+.brand{display:flex;align-items:baseline;gap:9px;flex:1;min-width:0}
+.brand .logo{font-family:var(--display);font-weight:800;font-size:23px;letter-spacing:-.02em}
+.brand .sub{font-size:12px;color:#b8c9bb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.saved{font-family:var(--mono);font-size:13px;font-weight:700;background:#16301f;border:1px dashed #5d7d68;color:var(--butter);padding:7px 11px;border-radius:8px;white-space:nowrap}
+.saved small{display:block;font-size:9px;color:#9fb4a4;letter-spacing:.08em;text-transform:uppercase;font-weight:700}
+
+.wrap{max-width:1080px;margin:0 auto;padding:18px;padding-bottom:120px}
+
+/* Controls card */
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:18px;margin-bottom:18px}
+.panel h2{font-size:13px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:700;margin-bottom:14px}
+.row{display:flex;flex-wrap:wrap;gap:22px}
+.field{flex:1;min-width:180px}
+.field>label{display:block;font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:9px}
+
+.stepper{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:11px;overflow:hidden;background:#fff}
+.stepper button{width:42px;height:42px;font-size:22px;font-family:var(--display);color:var(--herb);background:#fff}
+.stepper button:hover{background:#f1ede2}
+.stepper .val{min-width:48px;text-align:center;font-family:var(--mono);font-weight:700;font-size:18px}
+
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;font-size:14px;font-weight:600;color:var(--ink);transition:.12s}
+.chip[aria-pressed="true"]{background:var(--herb);color:#fff;border-color:var(--herb)}
+.chip:hover{border-color:var(--herb)}
+
+.meals{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.meal{border:1px solid var(--line);border-radius:12px;padding:11px 12px;background:#fff;display:flex;align-items:center;gap:10px;transition:.12s}
+.meal[data-on="true"]{border-color:var(--herb);background:#f4f8f5}
+.meal .tog{font-size:14px;font-weight:700;flex:1;text-align:left}
+.meal .mini{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.meal .mini button{width:28px;height:28px;font-size:16px;color:var(--herb);background:#fff}
+.meal .mini .mv{min-width:24px;text-align:center;font-family:var(--mono);font-size:13px;font-weight:700}
+.meal[data-on="false"] .mini{opacity:.35;pointer-events:none}
+
+.cta{display:block;width:100%;margin-top:18px;background:var(--coral);color:#fff;font-family:var(--display);font-weight:800;font-size:17px;padding:15px;border-radius:13px;box-shadow:0 6px 0 #b23e22;transition:transform .08s,box-shadow .08s}
+.cta:hover{transform:translateY(1px);box-shadow:0 5px 0 #b23e22}
+.cta:active{transform:translateY(5px);box-shadow:0 1px 0 #b23e22}
+
+/* Tabs */
+.tabs{display:flex;gap:6px;margin-bottom:16px;border-bottom:2px solid var(--line)}
+.tab{padding:11px 16px;font-weight:700;color:var(--muted);border-bottom:3px solid transparent;margin-bottom:-2px;font-size:15px}
+.tab[aria-selected="true"]{color:var(--basil);border-color:var(--coral)}
+.tab .n{font-family:var(--mono);font-size:12px;color:var(--coral)}
+
+/* Week grid */
+.daygrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:14px}
+.daycard{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column}
+.daycard .day{background:var(--basil);color:#eef3ec;font-family:var(--display);font-weight:700;font-size:13px;letter-spacing:.06em;text-transform:uppercase;padding:9px 13px}
+.slot{padding:13px;border-top:1px dashed var(--line);text-align:left;width:100%;background:transparent}
+.slot:first-of-type{border-top:none}
+.slot .cat{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
+.slot .nm{font-family:var(--display);font-weight:700;font-size:16px;line-height:1.2;margin:3px 0 6px}
+.slot .meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:11px;color:var(--muted)}
+.slot:hover .nm{color:var(--coral)}
+.tagline{display:inline-block;font-size:10px;font-weight:700;color:var(--herb);background:#eef4ef;border-radius:6px;padding:2px 6px}
+.dealdot{display:inline-flex;align-items:center;gap:4px;font-family:var(--mono);font-size:11px;font-weight:700;color:var(--coral)}
+.dealdot::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--coral)}
+
+.section{margin-top:26px}
+.section>h3{font-size:18px;margin-bottom:12px;display:flex;align-items:center;gap:10px}
+.section>h3 .pill{font-family:var(--mono);font-size:11px;font-weight:700;background:var(--basil);color:#fff;padding:3px 8px;border-radius:7px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+.minicard{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:13px;text-align:left}
+.minicard .nm{font-family:var(--display);font-weight:700;font-size:15px;line-height:1.2;margin-bottom:6px}
+.minicard:hover .nm{color:var(--coral)}
+
+/* Shopping list */
+.basket{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
+.basket .head{padding:16px 18px;border-bottom:1px dashed var(--line);display:flex;flex-wrap:wrap;gap:18px;align-items:flex-end}
+.stat .v{font-family:var(--mono);font-weight:700;font-size:26px;line-height:1}
+.stat .v.save{color:var(--coral)}
+.stat .k{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;margin-top:4px}
+.glist{list-style:none;margin:0;padding:0}
+.gitem{display:flex;align-items:center;gap:12px;padding:11px 18px;border-top:1px solid var(--line)}
+.gitem:first-child{border-top:none}
+.gitem .it{flex:1;font-weight:600}
+.gitem .qt{font-family:var(--mono);font-size:13px;color:var(--muted);white-space:nowrap}
+.sticker{font-family:var(--mono);font-size:11px;font-weight:700;color:#fff;background:var(--coral);padding:3px 8px;border-radius:6px;transform:rotate(-2deg);white-space:nowrap;box-shadow:1px 1px 0 #a83a20}
+.sticker small{opacity:.8;text-decoration:line-through;margin-right:4px;font-weight:400}
+.grp{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:var(--herb);padding:14px 18px 4px;background:#f6f3ea}
+.export{margin:16px 0 0;display:flex;gap:10px;flex-wrap:wrap}
+.btn{border:1px solid var(--herb);color:var(--herb);background:#fff;font-weight:700;padding:11px 16px;border-radius:11px;font-size:14px}
+.btn:hover{background:var(--herb);color:#fff}
+
+/* Deals tab */
+.dealgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.dealcard{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:14px;position:relative}
+.dealcard .shop{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.dealcard .it{font-family:var(--display);font-weight:700;font-size:16px;text-transform:capitalize;margin:2px 0 8px}
+.dealcard .px{display:flex;align-items:baseline;gap:8px}
+.dealcard .now{font-family:var(--mono);font-weight:700;font-size:20px;color:var(--coral)}
+.dealcard .was{font-family:var(--mono);font-size:13px;color:var(--muted);text-decoration:line-through}
+.dealcard .until{position:absolute;top:12px;right:12px;font-size:10px;font-weight:700;background:var(--butter);color:#5a3d00;padding:3px 7px;border-radius:6px}
+
+/* Empty state */
+.empty{text-align:center;padding:60px 20px;color:var(--muted)}
+.empty .big{font-family:var(--display);font-weight:800;font-size:22px;color:var(--ink);margin-bottom:8px}
+
+/* Modal */
+.scrim{position:fixed;inset:0;background:rgba(28,27,24,.55);display:none;align-items:flex-end;justify-content:center;z-index:50}
+.scrim[data-open="true"]{display:flex}
+.modal{background:var(--paper);width:100%;max-width:620px;max-height:90vh;overflow:auto;border-radius:20px 20px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.3)}
+@media(min-width:680px){.scrim{align-items:center}.modal{border-radius:20px}}
+.modal .mhead{position:sticky;top:0;background:var(--basil);color:#eef3ec;padding:18px 20px;display:flex;gap:12px;align-items:flex-start}
+.modal .mhead h2{font-size:22px;flex:1;color:#fff}
+.modal .mhead .x{font-size:24px;color:#cdd9cf;line-height:1}
+.modal .mbody{padding:20px}
+.modal .mmeta{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.note{background:#fff7e6;border:1px solid #f0d79a;border-radius:10px;padding:11px 13px;font-size:13px;margin-bottom:14px;color:#6a5118}
+.note b{color:#5a3d00}
+.msec{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:800;margin:18px 0 10px}
+.ing{list-style:none;margin:0;padding:0}
+.ing li{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);align-items:center}
+.ing li .q{font-family:var(--mono);font-size:13px;color:var(--herb);font-weight:700;min-width:78px}
+.ing li .swapd{font-size:11px;color:var(--coral);font-weight:700;margin-left:6px}
+.steps{margin:0;padding:0;list-style:none;counter-reset:s}
+.steps li{counter-increment:s;display:flex;gap:13px;padding:9px 0}
+.steps li::before{content:counter(s);font-family:var(--mono);font-weight:700;color:#fff;background:var(--herb);width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;flex:none}
+
+.foot{text-align:center;color:var(--muted);font-size:12px;margin-top:30px;line-height:1.6}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="brand">
+    <span class="logo">Larder</span>
+    <span class="sub">deal-led meal planning</span>
+  </div>
+  <div class="saved" id="savedChip"><small>Est. saved</small><span id="savedVal">&mdash;</span></div>
+</div>
+
+<div class="wrap">
+  <div class="panel">
+    <h2>Plan your week</h2>
+    <div class="row">
+      <div class="field" style="flex:0 0 auto">
+        <label>People</label>
+        <div class="stepper">
+          <button id="pMinus" aria-label="Fewer people">&minus;</button>
+          <span class="val" id="pVal">2</span>
+          <button id="pPlus" aria-label="More people">+</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>Dietary requirements</label>
+        <div class="chips" id="diets"></div>
+      </div>
+    </div>
+    <div class="field" style="margin-top:20px">
+      <label>What to include</label>
+      <div class="meals" id="meals"></div>
+    </div>
+    <button class="cta" id="gen">Generate my week &rarr;</button>
+  </div>
+
+  <div id="result" hidden>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" data-tab="week" aria-selected="true">Week plan</button>
+      <button class="tab" role="tab" data-tab="list" aria-selected="false">Shopping list <span class="n" id="listCount"></span></button>
+      <button class="tab" role="tab" data-tab="deals" aria-selected="false">This week's deals</button>
+    </div>
+    <div id="tabWeek"></div>
+    <div id="tabList" hidden></div>
+    <div id="tabDeals" hidden></div>
+  </div>
+
+  <div class="foot">
+    Recipes are original write-ups of common dishes &mdash; ingredient lists are factual, methods are paraphrased.
+    Prices are <b>sample UK deal data</b> for demonstration; wire your own source in <span class="mono">DATA.deals</span>. See the README.
+  </div>
+</div>
+
+<div class="scrim" id="scrim" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="modal">
+    <div class="mhead">
+      <h2 id="mTitle"></h2>
+      <button class="x" id="mClose" aria-label="Close">&times;</button>
+    </div>
+    <div class="mbody" id="mBody"></div>
+  </div>
+</div>
+
+<script>
+const DATA = {"recipes":[{"name":"Chicken Fajitas","category":"dinner","cuisine":"Mexican","baseProtein":"chicken","servings":4,"timeMins":25,"tags":["high-protein"],"flags":[],"ingredients":[{"item":"chicken breast","qty":600.0,"unit":"g","role":"protein"},{"item":"red pepper","qty":2.0,"unit":"whole","role":"veg"},{"item":"onion","qty":1.0,"unit":"whole","role":"veg"},{"item":"tortilla wraps","qty":8.0,"unit":"whole","role":"carb"},{"item":"fajita seasoning","qty":2.0,"unit":"tbsp","role":"pantry"},{"item":"soured cream","qty":150.0,"unit":"g","role":"dairy"}],"steps":["Slice the {protein} and peppers into thin strips.","Fry the {protein} in a little oil over high heat until coloured, 5-6 min.","Add peppers, onion and seasoning; cook 5 min more.","Warm the wraps and serve with soured cream."],"id":1},{"name":"Chicken Tikka Masala","category":"dinner","cuisine":"Indian","baseProtein":"chicken","servings":4,"timeMins":40,"tags":["high-protein"],"flags":[],"ingredients":[{"item":"chicken thigh","qty":700.0,"unit":"g","role":"protein"},{"item":"onion","qty":1.0,"unit":"whole","role":"veg"},{"item":"tikka curry paste","qty":3.0,"unit":"tbsp","role":"pantry"},{"item":"chopped tomatoes","qty":400.0,"unit":"g","role":"veg"},{"item":"double cream","qty":150.0,"unit":"ml","role":"dairy"},{"item":"basmati rice","qty":300.0,"unit":"g","role":"carb"}],"steps":["Cut the {protein} into chunks and brown in oil.","Soften the onion, stir in the curry paste for 1 min.","Add tomatoes and simmer 15 min, then stir through cream.","Return {protein}, cook 10 min and serve with rice."],"id":2},{"name":"Chicken Stir-fry","category":"dinner","cuisine":"Chinese","baseProtein":"chicken","servings":4,"timeMins":20,"tags":["high-protein","dairy-free"],"flags":[],"ingredients":[{"item":"chicken breast","qty":500.0,"unit":"g","role":"protein"},{"item":"mixed stir-fry veg","qty":400.0,"unit":"g","role":"veg"},{"item":"egg noodles","qty":250.0,"unit":"g","role":"carb"},{"item":"soy sauce","qty":3.0,"unit":"tbsp","role":"pantry"},{"item":"garlic","qty":2.0,"unit":"clove","role":"veg"},{"item":"ginger","qty":1.0,"unit":"tbsp","role":"pantry"}],"steps":["Cook the noodles and drain.","Stir-fry the sliced {protein} over high heat until cooked.","Add garlic, ginger and veg; fry 4 min.","Toss in noodles and soy sauce; serve hot."],"id":3},{"name":"Roast Chicken Traybake","category":"dinner","cuisine":"British","baseProtein":"chicken","servings":4,"timeMins":55,"tags":["high-protein","dairy-free","gluten-free"],"flags":[],"ingredients":[{"item":"chicken thigh","qty":800.0,"unit":"g","role":"protein"},{"item":"new potatoes","qty":600.0,"unit":"g","role":"carb"},{"item":"carrot","qty":3.0,"unit":"whole","role":"veg"},{"item":"red onion","qty":2.0,"unit":"whole","role":"veg"},{"item":"olive oil","qty":3.0,"unit":"tbsp","role":"pantry"},{"item":"rosemary","qty":2.0,"unit":"sprig","role":"herb"}],"steps":["Heat oven to 200C.","Tumble potatoes, carrots and onion in oil on a tray.","Sit the {protein} on top, season and add rosemary.","Roast 45 min until everything is golden."],"id":4},{"name":"Lemon Garlic Chicken Pasta","category":"dinner","cuisine":"Italian","baseProtein":"chicken","servings":4,"timeMins":30,"tags":["high-protein"],"flags":[],"ingredients":[{"item":"chicken breast","qty":500.0,"unit":"g","role":"protein"},{"item":"penne","qty":350.0,"unit":"g","role":"carb"},{"item":"lemon","qty":1.0,"unit":"whole","role":"fruit"},{"item":"garlic","qty":3.0,"unit":"clove","role":"veg"},{"item":"double cream","qty":150.0,"unit":"ml","role":"dairy"},{"item":"spinach","qty":100.0,"unit":"g","role":"veg"}],"steps":["Cook the penne until al dente.","Pan-fry sliced {protein} with garlic until golden.","Add lemon juice, cream and spinach; simmer 3 min.","Toss with the pasta and season."],"id":5},{"name":"Thai Green Chicken Curry","category":"dinner","cuisine":"Thai","baseProtein":"chicken","servings":4,"timeMins":35,"tags":["high-protein","dairy-free","gluten-free"],"flags":[],"ingredients":[{"item":"chicken thigh","qty":600.0,"unit":"g","role":"protein"},{"item":"green curry paste","qty":3.0,"unit":"tbsp","role":"pantry"},{"item":"coconut milk","qty":400.0,"unit":"ml","role":"pantry"},{"item":"green beans","qty":200.0,"unit":"g","role":"veg"},{"item":"jasmine rice","qty":300.0,"unit":"g","role":"carb"},{"item":"lime","qty":1.0,"unit":"whole","role":"fruit"}],"steps":["Fry the curry paste in oil for 1 min.","Add diced {protein} and brown lightly.","Pour in coconut milk, simmer 12 min, add beans for the last 5.","Finish with lime and serve with rice."],"id":6},{"name":"Honey Mustard Chicken","category":"dinner","cuisine":"British","baseProtein":"chicken","servings":4,"timeMins":35,"tags":["high-protein","gluten-free"],"flags":[],"ingredients":[{"item":"chicken thigh","qty":700.0,"unit":"g","role":"protein"},{"item":"honey","qty":2.0,"unit":"tbsp","role":"pantry"},{"item":"wholegrain mustard","qty":2.0,"unit":"tbsp","role":"pantry"},{"item":"new potatoes","qty":600.0,"unit":"g","role":"carb"},{"item":"broccoli","qty":1.0,"unit":"head","role":"veg"}],"steps":["Heat oven to 200C.","Mix honey and mustard, coat the {protein}.","Roast with potatoes for 35 min.","Steam the broccoli and serve alongside."],"id":7},{"name":"Chicken Fried Rice","category":"dinner","cuisine":"Chinese","baseProtein":"chicken","servings":4,"timeMins":25,"tags":["high-protein","dairy-free"],"flags":[],"ingredients":[{"item":"chicken breast","qty":400.0,"unit":"g","role":"protein"},{"item":"cooked rice","qty":500.0,"unit":"g","role":"carb"},{"item":"peas","qty":150.0,"unit":"g","role":"veg"},{"item":"egg","qty":2.0,"unit":"whole","role":"protein"},{"item":"soy sauce","qty":3.0,"unit":"tbsp","role":"pantry"},{"item":"spring onion","qty":3.0,"unit":"whole","role":"veg"}],"steps":["Fry diced {protein} until cooked, set aside.","Scramble the eggs in the pan.","Add rice, peas and {protein}; fry hot for 4 min.","Splash in soy sauce and scatter spring onions."],"id":8},{"name":"Butter Chicken","category":"dinner","cuisine":"Indian","baseProtein":"chicken","servings":4,"timeMins":45,"tags":["high-protein"],"flags":[],"ingredients":[{"item":"chicken thigh","qty":700.0,"unit":"g","role":"protein"},{"item":"tomato puree","qty":3.0,"unit":"tbsp","role":"pantry"},{"item":"double cream","qty":150.0,"unit":"ml","role":"dairy"},{"item":"butter","qty":40.0,"unit":"g","role":"dairy"},{"item":"garam masala","qty":2.0,"unit":"tbsp","role":"pantry"},{"item":"basmati rice","qty":300.0,"unit":"g","role":"carb"}],"steps":["Brown the diced {protein} in butter.","Stir in garam masala and tomato puree, cook 2 min.","Add a splash of water and simmer 15 min.","Stir through cream and serve with rice."],"id":9},{"name":"Chicken Enchiladas","category":"dinner","cuisine":"Mexican","baseProtein":"chicken","servings":4,"timeMins":45,"tags":["high-protein"],"flags":[],"ingredients":[{"item":"chicken breast","qty":500.0,"unit":"g","role":"protein"},{"item":"tortilla wraps","qty":8.0,"unit":"whole","role":"carb"},{"item":"chopped tomatoes","qty":400.0,"unit":"g","role":"veg"},{"item":"cheddar","qty":150.0,"unit":"g","role":"dairy"},{"item":"onion","qty":1.0,"unit":"whole","role":"veg"},{"item":"cumin","qty":1.0,"unit":"tbsp","role":"pantry"}],"steps":["Cook and shred the {protein} with onion and cumin.","Roll the filling into wraps and lay in a dish.","Pour over the tomatoes and top with cheese.","Bake at 190C for 20 min."],"id":10},{"name":"BBQ Chicken Pizza","category":"dinner","cuisine":"American","baseProtein":"chicken","servings":4,"timeMins":30,"tags":["high-protein"],"flags":[],"ingredients":[{"item":"chicken breast","qty":300.0,"unit":"g","role":"protein"},{"item":"pizza base","qty":2.0,"unit":"whole","role":"carb"},{"item":"bbq sauce","qty":4.0,"unit":"tbsp","role":"pantry"},{"item":"mozzarella","qty":200.0,"unit":"g","role":"dairy"},{"item":"red onion","qty":1.0,"unit":"whole","role":"veg"}],"steps":["Cook and slice the {protein}.","Spread BBQ sauce over the bases.","Top with {protein}, onion and mozzarella.","Bake at 220C for 12 min."],"id":11},{"name":"Chicken Noodle Soup","category":"dinner","cuisine":"Asian","baseProtein":"chicken","servings":4,"timeMins":30,"tags":["high-protein","dairy-free"],"flags":[],"ingredients":[{"item":"chicken breast","qty":400.0,"unit":"g","role":"protein"},{"item":"chicken stock","qty":1.2,"unit":"l","role":"pantry"},{"item":"egg noodles","qty":200.0,"unit":"g","role":"carb"},{"item":"carrot","qty":2.0,"unit":"whole","role":"veg"},{"item":"sweetcorn","qty":150.0,"unit":"g","role":"veg"},{"item":"soy sauce","qty":2.0,"unit":"tbsp","role":"pantry"}],"steps":["Poach the {protein} in the stock, then shred.","Add carrots and simmer 8 min.","Add noodles and sweetcorn; cook 4 min.","Return {protein}, season with soy and serve."],"id":12},{"name":"Chicken Kebabs","category":"dinner","cuisine":"Mediterranean","baseProtein":"chicken","servings":4,"timeMins":30,"tags":["high-protein","dairy-free"],"flags":[],"ingredients":[{"item":"chicken breast","qty":600.0,"unit":"g","role":"protein"},{"item":"red pepper","qty":2.0,"unit":"whole","role":"veg"},{"item":"courgette","qty":1.0,"unit":"whole","role":"veg"},{"item":"flatbread","qty":4.0,"unit":"whole","role":"carb"},{"item":"olive oil","qty":2.0,"unit":"tbsp","role":"pantry"},{"item":"paprika","qty":1.0,"unit":"tbsp","role":"pantry"}],"steps":["Cube the {protein} and toss with oil and paprika.","Thread onto skewers with peppers and courgette.","Grill 12-15 min, turning often.","Serve in warm flatbreads."],"id":13},{"name":"Spaghetti Bolognese","category":"dinner","cuisine":"Italian","baseProtein":"beef","servings":4,"timeMins":45,"tags":["high-protein"],"flags":[],"ingredients":[{"item":"beef mince","qty":500.0,"unit":"g","role":"protein"},{"item":"spaghetti","qty":350.0,"unit":"g","role":"carb"},{"item":"chopped tomatoes","qty":400.0,"unit":"g","role":"veg"},{"item":"onion","qty":1.0,"unit":"whole","role":"veg"},{"item":"carrot","qty":1.0,"unit":"whole","role":"veg"},{"item":"garlic","qty":2.0,"unit":"clove","role":"veg"}],"steps":["Brown the {protein} in a deep pan.","Add onion, carrot and garlic; soften 5 min.","Pour in tomatoes and simmer 25 min.","Cook the spaghetti and serve topped with the sauce."],"id":14},{"name":"Chilli con Carne","category":"dinner","cuisine":"Mexican","baseProtein":"beef","servings":4,"timeMins":45,"tags":["high-protein","gluten-free","dairy-free"],"flags":[],"ingredients":[{"item":"beef mince","qty":500.0,"unit":"g","role":"protein"},{"item":"kidney beans","qty":400.0,"unit":"g","role":"veg"},{"item":"chopped tomatoes","qty":400.0,"unit":"g","role":"veg"},{"item":"onion","qty":1.0,"unit":"whole","role":"veg"},{"item":"chilli powder","qty":1.0,"unit":"tbsp","role":"pantry"},{"item":"basmati rice","qty":300.0,"unit":"g","role":"carb"}],"steps":["Brown the {protein} with the onion.","Stir in chilli powder, then add tomatoes and beans.","Simmer 30 min until thick.","Serve over rice."],"id":15},{"name":"Beef Stir-fry","category":"dinner","cuisine":"Chinese","baseProtein":"beef","servings":4,"timeMins":20,"tags":["high-protein","dairy-free"],"flags":[],"ingredients":[{"item":"beef strips","qty":500.0,"unit":"g","role":"protein"},{"item":"mixed peppers","qty":300.0,"unit":"g","role":"veg"},{"item":"egg noodles","qty":250.0,"unit":"g","role":"carb"},{"item":"soy sauce","qty":3.0,"unit":"tbsp","role":"pantry"},{"item":"ginger","qty":1.0,"unit":"tbsp","role":"pantry"},{"item":"garlic","qty":2.0,"unit":"clove","role":"veg"}],"steps":["Cook the noodles and drain.","Sear the {protein} over high heat, then remove.","Stir-fry peppers, garlic and ginger 4 min.","Return {protein}, add noodles and soy; toss and serve."],"id":16},{"name":"Cottage Pie","category":"dinner","cuisine":"British","baseProtein":"beef","servings":4,"timeMins":60,"tags":["high-protein","gluten-free"],"flags":[],"ingredients":[{"item":"beef mince","qty":500.0,"unit":"g","role":"protein"},{"item":"potato","qty":800.0,"unit":"g","role":"carb"},{"item":"carrot","qty":2.0,"unit":"whole","role":"veg"},{"item":"onion","qty":1.0,"unit":"whole","role":"veg"},{"item":"beef stock","qty":300.0,"unit":"ml","role":"pantry"},{"item":"butter","qty":40.0,"unit":"g","role":"dairy"}],"steps":["Brown the {protein} with onion and carrot.","Add stock and simmer 20 min, then spread in a dish.","Boil and mash the potato with butter.","Top with mash and bake at 200C for 25 min."],"id":17},{"name":"Classic Beef Burgers","category":"dinner","cuisine":"American","baseProtein":"beef","servings":4,"timeMins":25,"tags":["high-protein"],"flags":[],"ingredients":[{"item":"beef mince","qty":600.0,"unit":"g","role":"protein"},{"item":"burger buns","qty":4.0,"unit":"whole","role":"carb"},{"item":"cheddar","qty":80.0,"unit":"g","role":"dairy"},{"item":"tomato","qty":1.0,"unit":"whole","role":"veg"},{"item":"lettuce","qty":50.0,"unit":"g","role":"veg"},{"item":"onion","qty":1.0,"unit":"whole","role":"veg"}],"steps":["Shape the {protein} into 4 patties and season.","Fry 4 min each side.","Add cheese to melt for the last minute.","Build in buns with salad."],"id":18},{"name":"Beef Tacos","category":"dinner","cuisine":"Mexican","baseProtein":"beef","servings":4,"timeMins":25,"tags":["high-protein"],"flags":[],"ingredients":[{"item":"beef mince","qty":500.0,"unit":"g","role":"protein"},{"item":"taco shells","qty":8.0,"unit":"whole","role":"carb"},{"item":"cheddar","qty":100.0,"unit":"g","role":"dairy"},{"item":"tomato","qty":2.0,"unit":"whole","role":"veg"},{"item":"lettuce","qty":80.0,"unit":"g","role":"veg"},{"item":"taco seasoning","qty":2.0,"unit":"tbsp","role":"pantry"}],"steps":["Brown the {protein} with the seasoning.","Warm the taco shells.","Fill with {protein}, salad and cheese.","Serve straight away."],"id":19},{"name":"Beef Stew","category":"dinner","cuisine":"British","baseProtein":"beef","servings":4,"timeMins":120,"tags":["high-protein","gluten-free","dairy-free"],"flags":[],"ingredients":[{"item":"stewing beef","qty":600.0,"unit":"g","role":"protein"},{"item":"carrot","qty":3.0,"unit":"whole","role":"veg"},{"item":"potato","qty":500.0,"unit":"g","role":"carb"},{"item":"onion","qty":2.0,"unit":"whole","role":"veg"},{"item":"beef stock","qty":800.0,"unit":"ml","role":"pantry"},{"item":"thyme","qty":2.0,"unit":"sprig","role":"herb"}],"steps":["Brown the {protein} in batches.","Add onion, then stock, carrots, potato and thyme.","Cover and simmer gently 1.5-2 hr.","Season and serve in bowls."],"id":20},{"name":"Meatballs in Tomato Sauce","category":"dinner","cuisine":"Italian","baseProtein":"beef","servings":4,"timeMins":40,"tags":["high-protein"],"flags":[],"ingredients":[{"item":"beef mince","qty":500.0,"unit":"g","role":"protein"},{"item":"spaghetti","qty":350.0,"unit":"g","role":"carb"},{"item":"chopped tomatoes","qty":400.0,"unit":"g","role":"veg"},{"item":"garlic","qty":2.0,"unit":"clove","role":"veg"},{"item":"breadcrumbs","qty":50.0,"unit":"g","role":"carb"},{"item":"basil","qty":6.0,"unit":"leaf","role":"herb"}],"steps":["Mix the {protein} with breadcrumbs and roll into balls.","Brown the balls, then set aside.","Simmer tomatoes and garlic 15 min, return balls.","Serve over spaghetti with basil."],"id":21},{"name":"Beef Lasagne","category":"dinner","cuisine":"Italian","baseProtein":"beef","servings":4,"timeMins":70,"tags":["high-protein"],"flags":[],"ingredients":[{"item":"beef mince","qty":500.0,"unit":"g","role":"protein"},{"item":"lasagne sheets","qty":250.0,"unit":"g","role":"carb"},{"item":"chopped tomatoes","qty":400.0,"unit":"g","role":"veg"},{"item":"bechamel sauce","qty":500.0,"unit":"g","role":"dairy"},{"item":"cheddar","qty":100.0,"unit":"g","role":"dairy"},{"item":"onion","qty":1.0,"unit":"whole","role":"veg"}],"steps":["Brown the {protein} with onion, add tomatoes, simmer 20 min.","Layer meat, pasta and bechamel in a dish.","Top with cheese.","Bake at 190C for 35 min."],"id":22},{"name":"Beef & Broccoli","category":"dinner","cuisine":"Chinese","baseProtein":"beef","servings":4,"timeMins":25,"tags":["high-protein","dairy-free"],"flags":[],"ingredients":[{"item":"beef strips","qty":500.0,"unit":"g","role":"protein"},{"item":"broccoli","qty":1.0,"unit":"head","role":"veg"},{"item":"jasmine rice","qty":300.0,"unit":"g","role":"carb"},{"item":"soy sauce","qty":3.0,"unit":"tbsp","role":"pantry"},{"item":"oyster sauce","qty":2.0,"unit":"tbsp","role":"pantry"},{"item":"garlic","qty":2.0,"unit":"clove","role":"veg"}],"steps":["Sear the {protein} hot and fast, remove.","Stir-fry broccoli and garlic 4 min.","Return {protein} with soy and oyster sauce.","Toss 1 min and serve with rice."],"id":23},{"name":"Beef Keema","category":"dinner","cuisine":"Indian","baseProtein":"beef","servings":4,"timeMins":35,"tags":["high-protein","gluten-free","dairy-free"],"flags":[],"ingredients":[{"item":"beef mince","qty":500.0,"unit":"g","role":"protein"},{"item":"peas","qty":150.0,"unit":"g","role":"veg"},{"item":"onion","qty":1.0,"unit":"whole","role":"veg"},{"item":"garam masala","qty":2.0,"unit":"tbsp","role":"pantry"},{"item":"chopped tomatoes","qty":400.0,"unit":"g","role":"veg"},{"item":"basmati rice","qty":300.0,"unit":"g","role":"carb"}],"steps":["Brown the {protein} with onion.","Stir in garam masala for 1 min.","Add tomatoes and peas; simmer 20 min.","Serve with rice."],"id":24},{"name":"Sausage & Mash","category":"dinner","cuisine":"British","baseProtein":"pork","servings":4,"timeMins":35,"tags":["high-protein"],"flags":["x-novegan"],"ingredients":[{"item":"pork sausage","qty":8.0,"unit":"whole","role":"protein"},{"item":"potato","qty":800.0,"unit":"g","role":"carb"},{"item":"onion","qty":2.0,"unit":"whole","role":"veg"},{"item":"beef stock","qty":300.0,"unit":"ml","role":"pantry"},{"item":"butter","qty":40.0,"unit":"g","role":"dairy"},{"item":"peas","qty":150.0,"unit":"g","role":"veg"}],"steps":["Grill the {protein} until golden.","Boil and mash the potato with butter.","Fry onions slowly, add stock for gravy.","Serve sausages on mash with gravy and peas."],"id":25},{"name":"Sweet & Sour Pork","category":"dinner","cuisine":"Chinese","baseProtein":"pork","servings":4,"timeMins":30,"tags":["high-protein","dairy-free"],"flags":[],"ingredients":[{"item":"pork loin","qty":500.0,"unit":"g","role":"protein"},{"item":"pineapple","qty":200.0,"unit":"g","role":"fruit"},{"item":"red pepper","qty":1.0,"unit":"whole","role":"veg"},{"item":"jasmine rice","qty":300.0,"unit":"g","role":"carb"},{"item":"ketchup","qty":3.0,"unit":"tbsp","role":"pantry"},{"item":"soy sauce","qty":2.0,"unit":"tbsp","role":"pantry"}],"steps":["Cube and fry the {protein} until golden.","Add peppers and pineapple, cook 3 min.","Stir in ketchup, soy and a splash of water.","Simmer 5 min and serve with rice."],"id":26},{"name":"Pork Chops with Apple","category":"dinner","cuisine":"British","baseProtein":"pork","servings":4,"timeMins":30,"tags":["high-protein","gluten-free"],"flags":[],"ingredients":[{"item":"pork chop","qty":4.0,"unit":"whole","role":"protein"},{"item":"apple","qty":2.0,"unit":"whole","role":"fruit"},{"item":"new potatoes","qty":600.0,"unit":"g","role":"carb"},{"item":"green beans","qty":200.0,"unit":"g","role":"veg"},{"item":"butter","qty":30.0,"unit":"g","role":"dairy"},{"item":"sage","qty":4.0,"unit":"leaf","role":"herb"}],"steps":["Boil the potatoes.","Fry the {protein} 5 min each side, rest.","Soften apple wedges in butter with sage.","Serve chops with apple, potatoes and beans."],"id":27},{"name":"Spaghetti Carbonara","category":"dinner","cuisine":"Italian","baseProtein":"pork","servings":4,"timeMins":25,"tags":["high-protein"],"flags":["x-noveg"],"ingredients":[{"item":"pancetta","qty":150.0,"unit":"g","role":"protein"},{"item":"spaghetti","qty":350.0,"unit":"g","role":"carb"},{"item":"egg","qty":3.0,"unit":"whole","role":"protein"},{"item":"parmesan","qty":60.0,"unit":"g","role":"dairy"},{"item":"garlic","qty":1.0,"unit":"clove","role":"veg"},{"item":"black pepper","qty":1.0,"unit":"tsp","role":"pantry"}],"steps":["Cook the spaghetti.","Fry the {protein} until crisp.","Whisk eggs with parmesan.","Toss hot pasta with {protein}, then the egg mix off the heat."],"id":28},{"name":"Bangers & Beans","category":"dinner","cuisine":"British","baseProtein":"pork","servings":4,"timeMins":25,"tags":["high-protein"],"flags":["x-novegan"],"ingredients":[{"item":"pork sausage","qty":8.0,"unit":"whole","role":"protein"},{"item":"baked beans","qty":800.0,"unit":"g","role":"veg"},{"item":"bread","qty":4.0,"unit":"slice","role":"carb"},{"item":"butter","qty":20.0,"unit":"g","role":"dairy"}],"steps":["Grill the {protein} until cooked.","Warm the beans in a pan.","Toast and butter the bread.","Serve sausages with beans on toast."],"id":29},{"name":"Pork & Veg Noodles","category":"dinner","cuisine":"Asian","baseProtein":"pork","servings":4,"timeMins":25,"tags":["high-protein","dairy-free"],"flags":[],"ingredients":[{"item":"pork mince","qty":450.0,"unit":"g","role":"protein"},{"item":"egg noodles","qty":250.0,"unit":"g","role":"carb"},{"item":"pak choi","qty":2.0,"unit":"whole","role":"veg"},{"item":"soy sauce","qty":3.0,"unit":"tbsp","role":"pantry"},{"item":"ginger","qty":1.0,"unit":"tbsp","role":"pantry"},{"item":"garlic","qty":2.0,"unit":"clove","role":"veg"}],"steps":["Cook the noodles.","Fry the {protein} with garlic and ginger.","Add pak choi and wilt 2 min.","Toss with noodles and soy sauce."],"id":30},{"name":"Lamb Rogan Josh","category":"dinner","cuisine":"Indian","baseProtein":"lamb","servings":4,"timeMins":90,"tags":["high-protein","gluten-free","dairy-free"],"flags":[],"ingredients":[{"item":"diced lamb","qty":600.0,"unit":"g","role":"protein"},{"item":"onion","qty":2.0,"unit":"whole","role":"veg"},{"item":"rogan josh paste","qty":3.0,"unit":"tbsp","role":"pantry"},{"item":"chopped tomatoes","qty":400.0,"unit":"g","role":"veg"},{"item":"basmati rice","qty":300.0,"unit":"g","role":"carb"},{"item":"coriander","qty":1.0,"unit":"handful","role":"herb"}],"steps":["Brown the {protein} and set aside.","Soften onions, stir in the paste for 1 min.","Return {protein}, add tomatoes and simmer 1.25 hr.","Scatter coriander and serve with rice."],"id":31},{"name":"Shepherd's Pie","category":"dinner","cuisine":"British","baseProtein":"lamb","servings":4,"timeMins":60,"tags":["high-protein","gluten-free"],"flags":[],"ingredients":[{"item":"lamb mince","qty":500.0,"unit":"g","role":"protein"},{"item":"potato","qty":800.0,"unit":"g","role":"carb"},{"item":"carrot","qty":2.0,"unit":"whole","role":"veg"},{"item":"onion","qty":1.0,"unit":"whole","role":"veg"},{"item":"lamb stock","qty":300.0,"unit":"ml","role":"pantry"},{"item":"butter","qty":40.0,"unit":"g","role":"dairy"}],"steps":["Brown the {protein} with onion and carrot.","Add stock and simmer 20 min into a dish.","Mash the boiled potato with butter.","Top and bake at 200C for 25 min."],"id":32},{"name":"Lamb Kofta","category":"dinner","cuisine":"Middle Eastern","baseProtein":"lamb","servings":4,"timeMins":30,"tags":["high-protein","dairy-free"],"flags":[],"ingredients":[{"item":"lamb mince","qty":500.0,"unit":"g","role":"protein"},{"item":"flatbread","qty":4.0,"unit":"whole","role":"carb"},{"item":"red onion","qty":1.0,"unit":"whole","role":"veg"},{"item":"cumin","qty":1.0,"unit":"tbsp","role":"pantry"},{"item":"tomato","qty":2.0,"unit":"whole","role":"veg"},{"item":"mint","qty":1.0,"unit":"handful","role":"herb"}],"steps":["Mix the {protein} with cumin and grated onion.","Shape around skewers.","Grill 10-12 min, turning.","Serve in flatbreads with tomato and mint."],"id":33},{"name":"Moroccan Lamb Tagine","category":"dinner","cuisine":"Moroccan","baseProtein":"lamb","servings":4,"timeMins":100,"tags":["high-protein","gluten-free","dairy-free"],"flags":[],"ingredients":[{"item":"diced lamb","qty":600.0,"unit":"g","role":"protein"},{"item":"chickpeas","qty":400.0,"unit":"g","role":"veg"},{"item":"apricot","qty":100.0,"unit":"g","role":"fruit"},{"item":"onion","qty":1.0,"unit":"whole","role":"veg"},{"item":"ras el hanout","qty":2.0,"unit":"tbsp","role":"pantry"},{"item":"couscous","qty":250.0,"unit":"g","role":"carb"}],"steps":["Brown the {protein}, then soften the onion.","Stir in the spice, add chickpeas, apricots and water.","Cover and simmer gently 1.5 hr.","Serve over couscous."],"id":34},{"name":"Salmon Traybake","category":"dinner","cuisine":"British","baseProtein":"fish","servings":4,"timeMins":30,"tags":["high-protein","pescatarian","gluten-free","dairy-free"],"flags":[],"ingredients":[{"item":"salmon fillet","qty":4.0,"unit":"whole","role":"protein"},{"item":"new potatoes","qty":600.0,"unit":"g","role":"carb"},{"item":"cherry tomatoes","qty":250.0,"unit":"g","role":"veg"},{"item":"courgette","qty":1.0,"unit":"whole","role":"veg"},{"item":"olive oil","qty":2.0,"unit":"tbsp","role":"pantry"},{"item":"lemon","qty":1.0,"unit":"whole","role":"fruit"}],"steps":["Heat oven to 200C.","Roast potatoes in oil for 15 min.","Add salmon, tomatoes and courgette.","Roast 15 min more and finish with lemon."],"id":35},{"name":"Oven Fish & Chips","category":"dinner","cuisine":"British","baseProtein":"fish","servings":4,"timeMins":40,"tags":["high-protein","pescatarian","dairy-free"],"flags":[],"ingredients":[{"item":"white fish fillet","qty":4.0,"unit":"whole","role":"protein"},{"item":"potato","qty":800.0,"unit":"g","role":"carb"},{"item":"peas","qty":200.0,"unit":"g","role":"veg"},{"item":"flour","qty":50.0,"unit":"g","role":"carb"},{"item":"lemon","qty":1.0,"unit":"whole","role":"fruit"},{"item":"olive oil","qty":3.0,"unit":"tbsp","role":"pantry"}],"steps":["Cut potatoes into chips, toss in oil, bake at 220C for 30 min.","Dust the {protein} in seasoned flour.","Bake the fish for the last 15 min.","Serve with peas and lemon."],"id":36},{"name":"Tuna Pasta Bake","category":"dinner","cuisine":"Italian","baseProtein":"fish","servings":4,"timeMins":40,"tags":["high-protein","pescatarian"],"flags":[],"ingredients":[{"item":"tuna","qty":2.0,"unit":"tin","role":"protein"},{"item":"penne","qty":350.0,"unit":"g","role":"carb"},{"item":"sweetcorn","qty":150.0,"unit":"g","role":"veg"},{"item":"chopped tomatoes","qty":400.0,"unit":"g","role":"veg"},{"item":"cheddar","qty":120.0,"unit":"g","role":"dairy"},{"item":"onion","qty":1.0,"unit":"whole","role":"veg"}],"steps":["Cook the penne.","Mix with drained {protein}, sweetcorn, tomatoes and onion.","Tip into a dish and top with cheese.","Bake at 190C for 20 min."],"id":37},{"name":"Fish Pie","category":"dinner","cuisine":"British","baseProtein":"fish","servings":4,"timeMins":55,"tags":["high-protein","pescatarian"],"flags":[],"ingredients":[{"item":"white fish fillet","qty":500.0,"unit":"g","role":"protein"},{"item":"potato","qty":800.0,"unit":"g","role":"carb"},{"item":"peas","qty":150.0,"unit":"g","role":"veg"},{"item":"milk","qty":400.0,"unit":"ml","role":"dairy"},{"item":"butter","qty":40.0,"unit":"g","role":"dairy"},{"item":"flour","qty":30.0,"unit":"g","role":"carb"}],"steps":["Poach the {protein} in milk, then flake.","Make a white sauce with the milk, butter and flour.","Combine with peas in a dish.","Top with mash and bake at 200C for 25 min."],"id":38},{"name":"Prawn Linguine","category":"dinner","cuisine":"Italian","baseProtein":"prawns","servings":4,"timeMins":25,"tags":["high-protein","pescatarian","dairy-free"],"flags":[],"ingredients":[{"item":"king prawns","qty":300.0,"unit":"g","role":"protein"},{"item":"linguine","qty":350.0,"unit":"g","role":"carb"},{"item":"garlic","qty":3.0,"unit":"clove","role":"veg"},{"item":"cherry tomatoes","qty":250.0,"unit":"g","role":"veg"},{"item":"chilli","qty":1.0,"unit":"whole","role":"veg"},{"item":"lemon","qty":1.0,"unit":"whole","role":"fruit"}],"steps":["Cook the linguine.","Fry garlic and chilli in oil.","Add {protein} and tomatoes, cook 4 min.","Toss with pasta and lemon."],"id":39},{"name":"Salmon Teriyaki","category":"dinner","cuisine":"Japanese","baseProtein":"fish","servings":4,"timeMins":25,"tags":["high-protein","pescatarian","dairy-free"],"flags":[],"ingredients":[{"item":"salmon fillet","qty":4.0,"unit":"whole","role":"protein"},{"item":"jasmine rice","qty":300.0,"unit":"g","role":"carb"},{"item":"teriyaki sauce","qty":4.0,"unit":"tbsp","role":"pantry"},{"item":"broccoli","qty":1.0,"unit":"head","role":"veg"},{"item":"sesame seeds","qty":1.0,"unit":"tbsp","role":"pantry"}],"steps":["Cook the rice.","Pan-fry the {protein} skin-side down 4 min.","Glaze with teriyaki and turn for 2 min.","Steam broccoli and serve sprinkled with sesame."],"id":40},{"name":"Fish Tacos","category":"dinner","cuisine":"Mexican","baseProtein":"fish","servings":4,"timeMins":25,"tags":["high-protein","pescatarian"],"flags":[],"ingredients":[{"item":"white fish fillet","qty":500.0,"unit":"g","role":"protein"},{"item":"tortilla wraps","qty":8.0,"unit":"whole","role":"carb"},{"item":"red cabbage","qty":150.0,"unit":"g","role":"veg"},{"item":"lime","qty":1.0,"unit":"whole","role":"fruit"},{"item":"soured cream","qty":150.0,"unit":"g","role":"dairy"},{"item":"paprika","qty":1.0,"unit":"tbsp","role":"pantry"}],"steps":["Season the {protein} with paprika and pan-fry.","Flake into chunks.","Shred the cabbage and dress with lime.","Fill warm wraps with fish, slaw and cream."],"id":41},{"name":"Thai Prawn Curry","category":"dinner","cuisine":"Thai","baseProtein":"prawns","servings":4,"timeMins":25,"tags":["high-protein","pescatarian","gluten-free","dairy-free"],"flags":[],"ingredients":[{"item":"king prawns","qty":300.0,"unit":"g","role":"protein"},{"item":"red curry paste","qty":3.0,"unit":"tbsp","role":"pantry"},{"item":"coconut milk","qty":400.0,"unit":"ml","role":"pantry"},{"item":"mangetout","qty":150.0,"unit":"g","role":"veg"},{"item":"jasmine rice","qty":300.0,"unit":"g","role":"carb"},{"item":"lime","qty":1.0,"unit":"whole","role":"fruit"}],"steps":["Fry the curry paste 1 min.","Add coconut milk and simmer 5 min.","Stir in {protein} and mangetout, cook 4 min.","Finish with lime and serve with rice."],"id":42},{"name":"Kedgeree","category":"dinner","cuisine":"British","baseProtein":"fish","servings":4,"timeMins":35,"tags":["high-protein","pescatarian"],"flags":[],"ingredients":[{"item":"smoked haddock","qty":400.0,"unit":"g","role":"protein"},{"item":"basmati rice","qty":300.0,"unit":"g","role":"carb"},{"item":"egg","qty":4.0,"unit":"whole","role":"protein"},{"item":"curry powder","qty":1.0,"unit":"tbsp","role":"pantry"},{"item":"peas","qty":150.0,"unit":"g","role":"veg"},{"item":"butter","qty":30.0,"unit":"g","role":"dairy"}],"steps":["Poach the {protein} and flake.","Boil the eggs, then quarter.","Cook rice with curry powder and butter, stir in peas.","Fold through fish and top with egg."],"id":43},{"name":"Chickpea Curry","category":"dinner","cuisine":"Indian","baseProtein":"veg","servings":4,"timeMins":30,"tags":["vegetarian","vegan","high-protein","gluten-free","dairy-free"],"flags":[],"ingredients":[{"item":"chickpeas","qty":800.0,"unit":"g","role":"protein"},{"item":"onion","qty":1.0,"unit":"whole","role":"veg"},{"item":"chopped tomatoes","qty":400.0,"unit":"g","role":"veg"},{"item":"curry powder","qty":2.0,"unit":"tbsp","role":"pantry"},{"item":"spinach","qty":100.0,"unit":"g","role":"veg"},{"item":"basmati rice","qty":300.0,"unit":"g","role":"carb"}],"steps":["Soften the onion, stir in curry powder.","Add tomatoes and {protein}, simmer 15 min.","Wilt in the spinach.","Serve with rice."],"id":44},{"name":"Lentil Dahl","category":"dinner","cuisine":"Indian","baseProtein":"veg","servings":4,"timeMins":40,"tags":["vegetarian","vegan","high-protein","gluten-free","dairy-free"],"flags":[],"ingredients":[{"item":"red lentils","qty":300.0,"unit":"g","role":"protein"},{"item":"onion","qty":1.0,"unit":"whole","role":"veg"},{"item":"garlic","qty":2.0,"unit":"clove","role":"veg"},{"item":"ginger","qty":1.0,"unit":"tbsp","role":"pantry"},{"item":"turmeric","qty":1.0,"unit":"tsp","role":"pantry"},{"item":"basmati rice","qty":300.0,"unit":"g","role":"carb"}],"steps":["Soften onion, garlic and ginger.","Stir in turmeric, add {protein} and 800ml water.","Simmer 25 min until soft and thick.","Season and serve with rice."],"id":45},{"name":"Margherita Pizza","category":"dinner","cuisine":"Italian","baseProtein":"veg","servings":4,"timeMins":25,"tags":["vegetarian"],"flags":[],"ingredients":[{"item":"pizza base","qty":2.0,"unit":"whole","role":"carb"},{"item":"passata","qty":150.0,"unit":"g","role":"veg"},{"item":"mozzarella","qty":250.0,"unit":"g","role":"dairy"},{"item":"basil","qty":8.0,"unit":"leaf","role":"herb"},{"item":"olive oil","qty":1.0,"unit":"tbsp","role":"pantry"}],"steps":["Heat oven to 220C.","Spread passata over the bases.","Top with torn mozzarella.","Bake 12 min and finish with basil."],"id":46},{"name":"Vegetable Stir-fry","category":"dinner","cuisine":"Chinese","baseProtein":"veg","servings":4,"timeMins":20,"tags":["vegetarian","vegan","dairy-free"],"flags":[],"ingredients":[{"item":"firm tofu","qty":400.0,"unit":"g","role":"protein"},{"item":"mixed stir-fry veg","qty":400.0,"unit":"g","role":"veg"},{"item":"egg noodles","qty":250.0,"unit":"g","role":"carb"},{"item":"soy sauce","qty":3.0,"unit":"tbsp","role":"pantry"},{"item":"garlic","qty":2.0,"unit":"clove","role":"veg"},{"item":"ginger","qty":1.0,"unit":"tbsp","role":"pantry"}],"steps":["Cook the noodles.","Fry the cubed {protein} until golden.","Add veg, garlic and ginger; stir-fry 5 min.","Toss with noodles and soy sauce."],"id":47},{"name":"Mushroom Risotto","category":"dinner","cuisine":"Italian","baseProtein":"veg","servings":4,"timeMins":40,"tags":["vegetarian","gluten-free"],"flags":[],"ingredients":[{"item":"arborio rice","qty":300.0,"unit":"g","role":"carb"},{"item":"chestnut mushrooms","qty":400.0,"unit":"g","role":"veg"},{"item":"vegetable stock","qty":1.0,"unit":"l","role":"pantry"},{"item":"onion","qty":1.0,"unit":"whole","role":"veg"},{"item":"parmesan","qty":60.0,"unit":"g","role":"dairy"},{"item":"butter","qty":40.0,"unit":"g","role":"dairy"}],"steps":["Soften onion in butter, add the rice 1 min.","Add hot stock a ladle at a time, stirring.","Stir in fried mushrooms after 18 min.","Finish with parmesan."],"id":48},{"name":"Falafel Wraps","category":"dinner","cuisine":"Middle Eastern","baseProtein":"veg","servings":4,"timeMins":25,"tags":["vegetarian","vegan","high-protein","dairy-free"],"flags":[],"ingredients":[{"item":"chickpeas","qty":800.0,"unit":"g","role":"protein"},{"item":"flatbread","qty":4.0,"unit":"whole","role":"carb"},{"item":"garlic","qty":2.0,"unit":"clove","role":"veg"},{"item":"cumin","qty":1.0,"unit":"tbsp","role":"pantry"},{"item":"tomato","qty":2.0,"unit":"whole","role":"veg"},{"item":"hummus","qty":150.0,"unit":"g","role":"protein"}],"steps":["Blitz {protein} with garlic and cumin, shape into balls.","Shallow-fry until crisp.","Warm the flatbreads and spread with hummus.","Fill with falafel and tomato."],"id":49},{"name":"Macaroni Cheese","category":"dinner","cuisine":"British","baseProtein":"veg","servings":4,"timeMins":35,"tags":["vegetarian"],"flags":["x-novegan"],"ingredients":[{"item":"macaroni","qty":350.0,"unit":"g","role":"carb"},{"item":"cheddar","qty":250.0,"unit":"g","role":"dairy"},{"item":"milk","qty":500.0,"unit":"ml","role":"dairy"},{"item":"butter","qty":40.0,"unit":"g","role":"dairy"},{"item":"flour","qty":40.0,"unit":"g","role":"carb"},{"item":"breadcrumbs","qty":40.0,"unit":"g","role":"carb"}],"steps":["Cook the macaroni.","Make a white sauce with butter, flour and milk.","Melt in most of the cheese, stir in pasta.","Top with breadcrumbs and remaining cheese; grill until golden."],"id":50},{"name":"Vegetable Chilli","category":"dinner","cuisine":"Mexican","baseProtein":"veg","servings":4,"timeMins":40,"tags":["vegetarian","vegan","high-protein","gluten-free","dairy-free"],"flags":[],"ingredients":[{"item":"black beans","qty":400.0,"unit":"g","role":"protein"},{"item":"kidney beans","qty":400.0,"unit":"g","role":"protein"},{"item":"chopped tomatoes","qty":400.0,"unit":"g","role":"veg"},{"item":"pepper","qty":2.0,"unit":"whole","role":"veg"},{"item":"chilli powder","qty":1.0,"unit":"tbsp","role":"pantry"},{"item":"basmati rice","qty":300.0,"unit":"g","role":"carb"}],"steps":["Soften the peppers.","Stir in chilli powder, then add tomatoes and {protein}.","Simmer 25 min until thick.","Serve over rice."],"id":51},{"name":"Halloumi Traybake","category":"dinner","cuisine":"Mediterranean","baseProtein":"veg","servings":4,"timeMins":35,"tags":["vegetarian","high-protein","gluten-free"],"flags":["x-novegan"],"ingredients":[{"item":"halloumi","qty":400.0,"unit":"g","role":"protein"},{"item":"new potatoes","qty":600.0,"unit":"g","role":"carb"},{"item":"cherry tomatoes","qty":250.0,"unit":"g","role":"veg"},{"item":"courgette","qty":1.0,"unit":"whole","role":"veg"},{"item":"red onion","qty":1.0,"unit":"whole","role":"veg"},{"item":"olive oil","qty":3.0,"unit":"tbsp","role":"pantry"}],"steps":["Roast potatoes in oil at 200C for 20 min.","Add veg and roast 10 min.","Lay slices of {protein} on top.","Bake 8 min until golden."],"id":52},{"name":"Aubergine Parmigiana","category":"dinner","cuisine":"Italian","baseProtein":"veg","servings":4,"timeMins":55,"tags":["vegetarian","gluten-free"],"flags":["x-novegan"],"ingredients":[{"item":"aubergine","qty":2.0,"unit":"whole","role":"veg"},{"item":"passata","qty":400.0,"unit":"g","role":"veg"},{"item":"mozzarella","qty":200.0,"unit":"g","role":"dairy"},{"item":"parmesan","qty":60.0,"unit":"g","role":"dairy"},{"item":"garlic","qty":2.0,"unit":"clove","role":"veg"},{"item":"basil","qty":8.0,"unit":"leaf","role":"herb"}],"steps":["Slice and griddle the aubergine.","Simmer passata with garlic 10 min.","Layer aubergine, sauce and cheese in a dish.","Bake at 190C for 30 min."],"id":53},{"name":"Sweet Potato & Black Bean Tacos","category":"dinner","cuisine":"Mexican","baseProtein":"veg","servings":4,"timeMins":35,"tags":["vegetarian","vegan","high-protein","dairy-free"],"flags":[],"ingredients":[{"item":"black beans","qty":400.0,"unit":"g","role":"protein"},{"item":"sweet potato","qty":500.0,"unit":"g","role":"carb"},{"item":"tortilla wraps","qty":8.0,"unit":"whole","role":"carb"},{"item":"lime","qty":1.0,"unit":"whole","role":"fruit"},{"item":"cumin","qty":1.0,"unit":"tbsp","role":"pantry"},{"item":"avocado","qty":1.0,"unit":"whole","role":"fruit"}],"steps":["Roast diced sweet potato with cumin at 200C for 25 min.","Warm the {protein}.","Mash the avocado with lime.","Fill warm wraps with everything."],"id":54},{"name":"Tofu Pad Thai","category":"dinner","cuisine":"Thai","baseProtein":"veg","servings":4,"timeMins":30,"tags":["vegetarian","vegan","high-protein","dairy-free"],"flags":[],"ingredients":[{"item":"firm tofu","qty":400.0,"unit":"g","role":"protein"},{"item":"rice noodles","qty":250.0,"unit":"g","role":"carb"},{"item":"beansprouts","qty":150.0,"unit":"g","role":"veg"},{"item":"peanuts","qty":50.0,"unit":"g","role":"pantry"},{"item":"tamarind paste","qty":2.0,"unit":"tbsp","role":"pantry"},{"item":"lime","qty":1.0,"unit":"whole","role":"fruit"}],"steps":["Soak the noodles.","Fry the cubed {protein} until golden.","Add noodles, tamarind and a splash of water.","Toss with beansprouts, top with peanuts and lime."],"id":55},{"name":"Spinach & Ricotta Cannelloni","category":"dinner","cuisine":"Italian","baseProtein":"veg","servings":4,"timeMins":55,"tags":["vegetarian"],"flags":["x-novegan"],"ingredients":[{"item":"cannelloni tubes","qty":250.0,"unit":"g","role":"carb"},{"item":"ricotta","qty":250.0,"unit":"g","role":"dairy"},{"item":"spinach","qty":300.0,"unit":"g","role":"veg"},{"item":"passata","qty":400.0,"unit":"g","role":"veg"},{"item":"parmesan","qty":60.0,"unit":"g","role":"dairy"},{"item":"garlic","qty":2.0,"unit":"clove","role":"veg"}],"steps":["Wilt the spinach and mix with ricotta.","Pipe into the tubes and lay in a dish.","Cover with passata and parmesan.","Bake at 190C for 35 min."],"id":56},{"name":"Roasted Veg Couscous","category":"dinner","cuisine":"Mediterranean","baseProtein":"veg","servings":4,"timeMins":35,"tags":["vegetarian","vegan","dairy-free"],"flags":[],"ingredients":[{"item":"couscous","qty":250.0,"unit":"g","role":"carb"},{"item":"courgette","qty":1.0,"unit":"whole","role":"veg"},{"item":"pepper","qty":2.0,"unit":"whole","role":"veg"},{"item":"red onion","qty":1.0,"unit":"whole","role":"veg"},{"item":"chickpeas","qty":400.0,"unit":"g","role":"protein"},{"item":"olive oil","qty":3.0,"unit":"tbsp","role":"pantry"}],"steps":["Roast the chopped veg in oil at 200C for 25 min.","Pour boiling stock over the couscous and cover 5 min.","Fork through {protein}.","Fold in the roasted veg."],"id":57},{"name":"Paneer Curry","category":"dinner","cuisine":"Indian","baseProtein":"veg","servings":4,"timeMins":35,"tags":["vegetarian","high-protein","gluten-free"],"flags":["x-novegan"],"ingredients":[{"item":"paneer","qty":400.0,"unit":"g","role":"protein"},{"item":"onion","qty":1.0,"unit":"whole","role":"veg"},{"item":"chopped tomatoes","qty":400.0,"unit":"g","role":"veg"},{"item":"curry powder","qty":2.0,"unit":"tbsp","role":"pantry"},{"item":"spinach","qty":150.0,"unit":"g","role":"veg"},{"item":"basmati rice","qty":300.0,"unit":"g","role":"carb"}],"steps":["Fry cubes of {protein} until golden, set aside.","Soften onion, add curry powder and tomatoes.","Simmer 12 min, wilt in spinach.","Return {protein} and serve with rice."],"id":58},{"name":"Berry Porridge","category":"breakfast","cuisine":"British","baseProtein":"none","servings":4,"timeMins":10,"tags":["vegetarian"],"flags":[],"ingredients":[{"item":"porridge oats","qty":160.0,"unit":"g","role":"carb"},{"item":"milk","qty":600.0,"unit":"ml","role":"dairy"},{"item":"mixed berries","qty":150.0,"unit":"g","role":"fruit"},{"item":"honey","qty":2.0,"unit":"tbsp","role":"pantry"}],"steps":["Simmer the oats with the milk for 5 min, stirring.","Spoon into bowls.","Top with berries.","Drizzle with honey."],"id":59},{"name":"Scrambled Eggs on Toast","category":"breakfast","cuisine":"British","baseProtein":"eggs","servings":4,"timeMins":10,"tags":["vegetarian","high-protein"],"flags":[],"ingredients":[{"item":"egg","qty":8.0,"unit":"whole","role":"protein"},{"item":"bread","qty":4.0,"unit":"slice","role":"carb"},{"item":"butter","qty":20.0,"unit":"g","role":"dairy"},{"item":"milk","qty":40.0,"unit":"ml","role":"dairy"}],"steps":["Whisk the {protein} with a splash of milk.","Toast and butter the bread.","Scramble gently over low heat.","Pile onto the toast."],"id":60},{"name":"Greek Yogurt & Granola","category":"breakfast","cuisine":"British","baseProtein":"none","servings":4,"timeMins":5,"tags":["vegetarian","high-protein"],"flags":[],"ingredients":[{"item":"greek yogurt","qty":500.0,"unit":"g","role":"dairy"},{"item":"granola","qty":160.0,"unit":"g","role":"carb"},{"item":"mixed berries","qty":150.0,"unit":"g","role":"fruit"},{"item":"honey","qty":2.0,"unit":"tbsp","role":"pantry"}],"steps":["Spoon yogurt into bowls.","Add a layer of granola.","Top with berries.","Finish with honey."],"id":61},{"name":"Overnight Oats","category":"breakfast","cuisine":"British","baseProtein":"none","servings":4,"timeMins":5,"tags":["vegetarian"],"flags":[],"ingredients":[{"item":"porridge oats","qty":160.0,"unit":"g","role":"carb"},{"item":"milk","qty":400.0,"unit":"ml","role":"dairy"},{"item":"chia seeds","qty":2.0,"unit":"tbsp","role":"pantry"},{"item":"banana","qty":2.0,"unit":"whole","role":"fruit"},{"item":"honey","qty":2.0,"unit":"tbsp","role":"pantry"}],"steps":["Mix oats, milk and chia in jars.","Chill overnight.","Top with sliced banana.","Drizzle with honey."],"id":62},{"name":"Veggie Full Breakfast","category":"breakfast","cuisine":"British","baseProtein":"eggs","servings":4,"timeMins":25,"tags":["vegetarian","high-protein"],"flags":[],"ingredients":[{"item":"egg","qty":4.0,"unit":"whole","role":"protein"},{"item":"vegetarian sausage","qty":8.0,"unit":"whole","role":"protein"},{"item":"baked beans","qty":400.0,"unit":"g","role":"veg"},{"item":"mushroom","qty":200.0,"unit":"g","role":"veg"},{"item":"tomato","qty":2.0,"unit":"whole","role":"veg"},{"item":"bread","qty":4.0,"unit":"slice","role":"carb"}],"steps":["Grill the {protein} and sausages.","Fry mushrooms and halved tomatoes.","Warm the beans and toast the bread.","Plate everything together."],"id":63},{"name":"Pancakes","category":"breakfast","cuisine":"American","baseProtein":"none","servings":4,"timeMins":20,"tags":["vegetarian"],"flags":[],"ingredients":[{"item":"flour","qty":200.0,"unit":"g","role":"carb"},{"item":"milk","qty":300.0,"unit":"ml","role":"dairy"},{"item":"egg","qty":2.0,"unit":"whole","role":"protein"},{"item":"maple syrup","qty":4.0,"unit":"tbsp","role":"pantry"},{"item":"butter","qty":20.0,"unit":"g","role":"dairy"}],"steps":["Whisk flour, milk and eggs into a batter.","Fry small ladles in butter until bubbling.","Flip and cook 1 min.","Stack and pour over syrup."],"id":64},{"name":"Avocado Toast","category":"breakfast","cuisine":"Modern","baseProtein":"none","servings":4,"timeMins":10,"tags":["vegetarian","vegan"],"flags":[],"ingredients":[{"item":"avocado","qty":2.0,"unit":"whole","role":"fruit"},{"item":"sourdough","qty":4.0,"unit":"slice","role":"carb"},{"item":"lemon","qty":1.0,"unit":"whole","role":"fruit"},{"item":"chilli flakes","qty":1.0,"unit":"tsp","role":"pantry"},{"item":"olive oil","qty":1.0,"unit":"tbsp","role":"pantry"}],"steps":["Toast the sourdough.","Mash the avocado with lemon.","Spread thickly.","Finish with oil and chilli flakes."],"id":65},{"name":"Smoothie Bowl","category":"breakfast","cuisine":"Modern","baseProtein":"none","servings":4,"timeMins":10,"tags":["vegetarian","vegan"],"flags":[],"ingredients":[{"item":"frozen berries","qty":300.0,"unit":"g","role":"fruit"},{"item":"banana","qty":2.0,"unit":"whole","role":"fruit"},{"item":"oat milk","qty":200.0,"unit":"ml","role":"dairy"},{"item":"granola","qty":100.0,"unit":"g","role":"carb"},{"item":"chia seeds","qty":1.0,"unit":"tbsp","role":"pantry"}],"steps":["Blend berries, banana and oat milk thick.","Pour into bowls.","Top with granola.","Sprinkle over chia."],"id":66},{"name":"Shakshuka","category":"breakfast","cuisine":"Middle Eastern","baseProtein":"eggs","servings":4,"timeMins":25,"tags":["vegetarian","high-protein","gluten-free"],"flags":[],"ingredients":[{"item":"egg","qty":6.0,"unit":"whole","role":"protein"},{"item":"chopped tomatoes","qty":800.0,"unit":"g","role":"veg"},{"item":"pepper","qty":1.0,"unit":"whole","role":"veg"},{"item":"onion","qty":1.0,"unit":"whole","role":"veg"},{"item":"cumin","qty":1.0,"unit":"tsp","role":"pantry"},{"item":"bread","qty":4.0,"unit":"slice","role":"carb"}],"steps":["Soften onion and pepper, add cumin.","Pour in tomatoes and simmer 10 min.","Make wells and crack in the {protein}.","Cover until set, serve with bread."],"id":67},{"name":"Bacon Sandwich","category":"breakfast","cuisine":"British","baseProtein":"pork","servings":4,"timeMins":15,"tags":["high-protein"],"flags":["x-noveg"],"ingredients":[{"item":"bacon","qty":8.0,"unit":"rasher","role":"protein"},{"item":"bread","qty":8.0,"unit":"slice","role":"carb"},{"item":"butter","qty":20.0,"unit":"g","role":"dairy"},{"item":"ketchup","qty":2.0,"unit":"tbsp","role":"pantry"}],"steps":["Grill the {protein} until crisp.","Butter the bread.","Layer in the bacon.","Add ketchup and serve."],"id":68},{"name":"Banana Oat Muffins","category":"breakfast","cuisine":"American","baseProtein":"none","servings":4,"timeMins":30,"tags":["vegetarian"],"flags":[],"ingredients":[{"item":"banana","qty":3.0,"unit":"whole","role":"fruit"},{"item":"porridge oats","qty":200.0,"unit":"g","role":"carb"},{"item":"flour","qty":150.0,"unit":"g","role":"carb"},{"item":"egg","qty":2.0,"unit":"whole","role":"protein"},{"item":"honey","qty":3.0,"unit":"tbsp","role":"pantry"},{"item":"baking powder","qty":2.0,"unit":"tsp","role":"pantry"}],"steps":["Mash the banana and mix with all ingredients.","Spoon into a muffin tin.","Bake at 180C for 20 min.","Cool before serving."],"id":69},{"name":"French Toast","category":"breakfast","cuisine":"French","baseProtein":"eggs","servings":4,"timeMins":15,"tags":["vegetarian","high-protein"],"flags":[],"ingredients":[{"item":"egg","qty":4.0,"unit":"whole","role":"protein"},{"item":"bread","qty":6.0,"unit":"slice","role":"carb"},{"item":"milk","qty":100.0,"unit":"ml","role":"dairy"},{"item":"cinnamon","qty":1.0,"unit":"tsp","role":"pantry"},{"item":"butter","qty":20.0,"unit":"g","role":"dairy"}],"steps":["Whisk {protein} with milk and cinnamon.","Soak the bread briefly.","Fry in butter until golden both sides.","Serve warm."],"id":70},{"name":"Chicken Caesar Salad","category":"lunch","cuisine":"American","baseProtein":"chicken","servings":4,"timeMins":20,"tags":["high-protein"],"flags":["x-novegan"],"ingredients":[{"item":"chicken breast","qty":400.0,"unit":"g","role":"protein"},{"item":"romaine lettuce","qty":2.0,"unit":"whole","role":"veg"},{"item":"croutons","qty":80.0,"unit":"g","role":"carb"},{"item":"parmesan","qty":40.0,"unit":"g","role":"dairy"},{"item":"caesar dressing","qty":80.0,"unit":"ml","role":"dairy"}],"steps":["Grill and slice the {protein}.","Chop the lettuce into a bowl.","Toss with dressing and croutons.","Top with {protein} and parmesan."],"id":71},{"name":"Tuna Mayo Sandwich","category":"lunch","cuisine":"British","baseProtein":"fish","servings":4,"timeMins":10,"tags":["high-protein","pescatarian"],"flags":[],"ingredients":[{"item":"tuna","qty":2.0,"unit":"tin","role":"protein"},{"item":"bread","qty":8.0,"unit":"slice","role":"carb"},{"item":"mayonnaise","qty":3.0,"unit":"tbsp","role":"dairy"},{"item":"sweetcorn","qty":100.0,"unit":"g","role":"veg"},{"item":"cucumber","qty":0.5,"unit":"whole","role":"veg"}],"steps":["Drain and mix the {protein} with mayo and sweetcorn.","Butter the bread.","Add cucumber slices.","Cut and serve."],"id":72},{"name":"Jacket Potato & Beans","category":"lunch","cuisine":"British","baseProtein":"none","servings":4,"timeMins":75,"tags":["vegetarian","gluten-free"],"flags":[],"ingredients":[{"item":"baking potato","qty":4.0,"unit":"whole","role":"carb"},{"item":"baked beans","qty":800.0,"unit":"g","role":"veg"},{"item":"cheddar","qty":120.0,"unit":"g","role":"dairy"},{"item":"butter","qty":30.0,"unit":"g","role":"dairy"}],"steps":["Bake the potatoes at 200C for 1 hr.","Warm the beans.","Split the potatoes and add butter.","Top with beans and cheese."],"id":73},{"name":"Quinoa Salad","category":"lunch","cuisine":"Modern","baseProtein":"none","servings":4,"timeMins":25,"tags":["vegetarian","vegan","high-protein","gluten-free","dairy-free"],"flags":[],"ingredients":[{"item":"quinoa","qty":250.0,"unit":"g","role":"protein"},{"item":"cucumber","qty":1.0,"unit":"whole","role":"veg"},{"item":"cherry tomatoes","qty":200.0,"unit":"g","role":"veg"},{"item":"chickpeas","qty":400.0,"unit":"g","role":"protein"},{"item":"lemon","qty":1.0,"unit":"whole","role":"fruit"},{"item":"olive oil","qty":3.0,"unit":"tbsp","role":"pantry"}],"steps":["Cook and cool the {protein}.","Chop the cucumber and tomatoes.","Fold in the chickpeas.","Dress with lemon and oil."],"id":74},{"name":"Hummus Veg Wrap","category":"lunch","cuisine":"Mediterranean","baseProtein":"none","servings":4,"timeMins":10,"tags":["vegetarian","vegan","dairy-free"],"flags":[],"ingredients":[{"item":"hummus","qty":200.0,"unit":"g","role":"protein"},{"item":"tortilla wraps","qty":4.0,"unit":"whole","role":"carb"},{"item":"pepper","qty":1.0,"unit":"whole","role":"veg"},{"item":"cucumber","qty":0.5,"unit":"whole","role":"veg"},{"item":"carrot","qty":1.0,"unit":"whole","role":"veg"},{"item":"spinach","qty":60.0,"unit":"g","role":"veg"}],"steps":["Spread {protein} over the wraps.","Add sliced peppers, cucumber and carrot.","Add a handful of spinach.","Roll up tightly and slice."],"id":75},{"name":"Tomato Soup","category":"lunch","cuisine":"British","baseProtein":"none","servings":4,"timeMins":30,"tags":["vegetarian","vegan","gluten-free","dairy-free"],"flags":[],"ingredients":[{"item":"chopped tomatoes","qty":800.0,"unit":"g","role":"veg"},{"item":"onion","qty":1.0,"unit":"whole","role":"veg"},{"item":"vegetable stock","qty":500.0,"unit":"ml","role":"pantry"},{"item":"garlic","qty":2.0,"unit":"clove","role":"veg"},{"item":"bread","qty":4.0,"unit":"slice","role":"carb"},{"item":"basil","qty":6.0,"unit":"leaf","role":"herb"}],"steps":["Soften onion and garlic.","Add tomatoes and stock, simmer 20 min.","Blend until smooth.","Serve with bread and basil."],"id":76},{"name":"BLT Sandwich","category":"lunch","cuisine":"American","baseProtein":"pork","servings":4,"timeMins":15,"tags":["high-protein"],"flags":["x-noveg"],"ingredients":[{"item":"bacon","qty":8.0,"unit":"rasher","role":"protein"},{"item":"bread","qty":8.0,"unit":"slice","role":"carb"},{"item":"lettuce","qty":60.0,"unit":"g","role":"veg"},{"item":"tomato","qty":2.0,"unit":"whole","role":"veg"},{"item":"mayonnaise","qty":3.0,"unit":"tbsp","role":"dairy"}],"steps":["Grill the {protein} crisp.","Toast and spread the bread with mayo.","Layer lettuce, tomato and {protein}.","Close and cut."],"id":77},{"name":"Pesto Pasta Salad","category":"lunch","cuisine":"Italian","baseProtein":"none","servings":4,"timeMins":20,"tags":["vegetarian"],"flags":["x-novegan"],"ingredients":[{"item":"fusilli","qty":350.0,"unit":"g","role":"carb"},{"item":"pesto","qty":120.0,"unit":"g","role":"dairy"},{"item":"cherry tomatoes","qty":200.0,"unit":"g","role":"veg"},{"item":"mozzarella","qty":150.0,"unit":"g","role":"dairy"},{"item":"rocket","qty":60.0,"unit":"g","role":"veg"}],"steps":["Cook and cool the fusilli.","Stir through the pesto.","Add halved tomatoes and torn mozzarella.","Fold in the rocket."],"id":78},{"name":"Ploughman's Plate","category":"lunch","cuisine":"British","baseProtein":"none","servings":4,"timeMins":10,"tags":["vegetarian"],"flags":["x-novegan"],"ingredients":[{"item":"cheddar","qty":200.0,"unit":"g","role":"dairy"},{"item":"bread","qty":4.0,"unit":"slice","role":"carb"},{"item":"pickle","qty":60.0,"unit":"g","role":"pantry"},{"item":"apple","qty":2.0,"unit":"whole","role":"fruit"},{"item":"tomato","qty":2.0,"unit":"whole","role":"veg"}],"steps":["Slice the cheese and apple.","Cut the bread.","Add pickle and tomato.","Arrange on a plate."],"id":79},{"name":"Egg Salad Sandwich","category":"lunch","cuisine":"British","baseProtein":"eggs","servings":4,"timeMins":15,"tags":["vegetarian","high-protein"],"flags":[],"ingredients":[{"item":"egg","qty":6.0,"unit":"whole","role":"protein"},{"item":"bread","qty":8.0,"unit":"slice","role":"carb"},{"item":"mayonnaise","qty":3.0,"unit":"tbsp","role":"dairy"},{"item":"chives","qty":1.0,"unit":"tbsp","role":"herb"},{"item":"cress","qty":30.0,"unit":"g","role":"veg"}],"steps":["Boil and chop the {protein}.","Mix with mayo and chives.","Spread onto the bread.","Add cress, close and cut."],"id":80},{"name":"Easy White Loaf","category":"bread","cuisine":"British","baseProtein":"none","servings":4,"timeMins":150,"tags":["vegetarian","vegan","dairy-free"],"flags":[],"ingredients":[{"item":"strong white flour","qty":500.0,"unit":"g","role":"carb"},{"item":"yeast","qty":7.0,"unit":"g","role":"pantry"},{"item":"salt","qty":10.0,"unit":"g","role":"pantry"},{"item":"water","qty":320.0,"unit":"ml","role":"pantry"},{"item":"olive oil","qty":1.0,"unit":"tbsp","role":"pantry"}],"steps":["Mix flour, yeast, salt and water into a dough.","Knead 10 min, then prove 1 hr.","Shape and prove 45 min in a tin.","Bake at 220C for 30 min."],"id":81},{"name":"Soda Bread","category":"bread","cuisine":"Irish","baseProtein":"none","servings":4,"timeMins":50,"tags":["vegetarian"],"flags":[],"ingredients":[{"item":"plain flour","qty":450.0,"unit":"g","role":"carb"},{"item":"bicarbonate of soda","qty":1.0,"unit":"tsp","role":"pantry"},{"item":"buttermilk","qty":400.0,"unit":"ml","role":"dairy"},{"item":"salt","qty":1.0,"unit":"tsp","role":"pantry"}],"steps":["Mix the dry ingredients.","Stir in the buttermilk to a soft dough.","Shape into a round and score a cross.","Bake at 200C for 40 min."],"id":82},{"name":"Focaccia","category":"bread","cuisine":"Italian","baseProtein":"none","servings":4,"timeMins":180,"tags":["vegetarian","vegan","dairy-free"],"flags":[],"ingredients":[{"item":"strong white flour","qty":500.0,"unit":"g","role":"carb"},{"item":"yeast","qty":7.0,"unit":"g","role":"pantry"},{"item":"olive oil","qty":4.0,"unit":"tbsp","role":"pantry"},{"item":"water","qty":350.0,"unit":"ml","role":"pantry"},{"item":"rosemary","qty":2.0,"unit":"sprig","role":"herb"},{"item":"sea salt","qty":1.0,"unit":"tbsp","role":"pantry"}],"steps":["Mix to a wet dough and prove 1.5 hr.","Spread into an oiled tray, dimple with fingers.","Top with oil, rosemary and salt.","Bake at 220C for 20 min."],"id":83},{"name":"Naan Bread","category":"bread","cuisine":"Indian","baseProtein":"none","servings":4,"timeMins":90,"tags":["vegetarian"],"flags":[],"ingredients":[{"item":"plain flour","qty":350.0,"unit":"g","role":"carb"},{"item":"natural yogurt","qty":120.0,"unit":"g","role":"dairy"},{"item":"yeast","qty":5.0,"unit":"g","role":"pantry"},{"item":"water","qty":120.0,"unit":"ml","role":"pantry"},{"item":"butter","qty":30.0,"unit":"g","role":"dairy"}],"steps":["Mix to a soft dough and prove 1 hr.","Divide and roll into teardrops.","Cook in a hot dry pan until puffed.","Brush with melted butter."],"id":84},{"name":"Flatbreads","category":"bread","cuisine":"Mediterranean","baseProtein":"none","servings":4,"timeMins":30,"tags":["vegetarian","vegan","dairy-free"],"flags":[],"ingredients":[{"item":"plain flour","qty":300.0,"unit":"g","role":"carb"},{"item":"water","qty":180.0,"unit":"ml","role":"pantry"},{"item":"olive oil","qty":2.0,"unit":"tbsp","role":"pantry"},{"item":"salt","qty":1.0,"unit":"tsp","role":"pantry"}],"steps":["Mix to a soft dough and rest 20 min.","Divide into 6 and roll thin.","Cook in a hot dry pan 1 min each side.","Stack and keep warm."],"id":85},{"name":"Banana Bread","category":"bread","cuisine":"American","baseProtein":"none","servings":4,"timeMins":70,"tags":["vegetarian"],"flags":[],"ingredients":[{"item":"banana","qty":3.0,"unit":"whole","role":"fruit"},{"item":"flour","qty":225.0,"unit":"g","role":"carb"},{"item":"sugar","qty":150.0,"unit":"g","role":"pantry"},{"item":"egg","qty":2.0,"unit":"whole","role":"protein"},{"item":"butter","qty":100.0,"unit":"g","role":"dairy"},{"item":"baking powder","qty":2.0,"unit":"tsp","role":"pantry"}],"steps":["Cream butter and sugar, beat in eggs.","Mash and fold in the banana.","Stir in flour and baking powder.","Bake in a loaf tin at 170C for 55 min."],"id":86},{"name":"Energy Balls","category":"snack","cuisine":"Modern","baseProtein":"none","servings":4,"timeMins":15,"tags":["vegetarian","vegan","dairy-free"],"flags":[],"ingredients":[{"item":"porridge oats","qty":120.0,"unit":"g","role":"carb"},{"item":"peanut butter","qty":120.0,"unit":"g","role":"protein"},{"item":"honey","qty":3.0,"unit":"tbsp","role":"pantry"},{"item":"chia seeds","qty":2.0,"unit":"tbsp","role":"pantry"},{"item":"dark chocolate chips","qty":50.0,"unit":"g","role":"pantry"}],"steps":["Mix everything into a stiff dough.","Roll into small balls.","Chill 30 min.","Keep in the fridge."],"id":87},{"name":"Hummus & Veg Sticks","category":"snack","cuisine":"Mediterranean","baseProtein":"none","servings":4,"timeMins":10,"tags":["vegetarian","vegan","gluten-free","dairy-free"],"flags":[],"ingredients":[{"item":"hummus","qty":200.0,"unit":"g","role":"protein"},{"item":"carrot","qty":2.0,"unit":"whole","role":"veg"},{"item":"cucumber","qty":1.0,"unit":"whole","role":"veg"},{"item":"pepper","qty":1.0,"unit":"whole","role":"veg"}],"steps":["Spoon the hummus into a bowl.","Cut the carrots into sticks.","Slice cucumber and pepper.","Arrange for dipping."],"id":88},{"name":"Trail Mix","category":"snack","cuisine":"American","baseProtein":"none","servings":4,"timeMins":5,"tags":["vegetarian","vegan","gluten-free","dairy-free"],"flags":[],"ingredients":[{"item":"almonds","qty":100.0,"unit":"g","role":"protein"},{"item":"raisins","qty":80.0,"unit":"g","role":"fruit"},{"item":"cashews","qty":80.0,"unit":"g","role":"protein"},{"item":"dark chocolate chips","qty":60.0,"unit":"g","role":"pantry"},{"item":"pumpkin seeds","qty":40.0,"unit":"g","role":"pantry"}],"steps":["Tip everything into a bowl.","Mix well.","Portion into bags.","Store airtight."],"id":89},{"name":"Cheese & Crackers","category":"snack","cuisine":"British","baseProtein":"none","servings":4,"timeMins":5,"tags":["vegetarian"],"flags":["x-novegan"],"ingredients":[{"item":"cheddar","qty":150.0,"unit":"g","role":"dairy"},{"item":"crackers","qty":150.0,"unit":"g","role":"carb"},{"item":"grapes","qty":150.0,"unit":"g","role":"fruit"},{"item":"chutney","qty":50.0,"unit":"g","role":"pantry"}],"steps":["Slice the cheese.","Arrange with crackers.","Add grapes.","Serve with chutney."],"id":90},{"name":"Stovetop Popcorn","category":"snack","cuisine":"American","baseProtein":"none","servings":4,"timeMins":10,"tags":["vegetarian","vegan","gluten-free","dairy-free"],"flags":[],"ingredients":[{"item":"popcorn kernels","qty":100.0,"unit":"g","role":"carb"},{"item":"olive oil","qty":2.0,"unit":"tbsp","role":"pantry"},{"item":"salt","qty":1.0,"unit":"tsp","role":"pantry"}],"steps":["Heat oil in a large pan with a lid.","Add kernels and cover.","Shake until popping slows.","Season with salt."],"id":91},{"name":"Yogurt Bark","category":"snack","cuisine":"Modern","baseProtein":"none","servings":4,"timeMins":15,"tags":["vegetarian","gluten-free"],"flags":[],"ingredients":[{"item":"greek yogurt","qty":400.0,"unit":"g","role":"dairy"},{"item":"mixed berries","qty":150.0,"unit":"g","role":"fruit"},{"item":"honey","qty":2.0,"unit":"tbsp","role":"pantry"},{"item":"dark chocolate chips","qty":40.0,"unit":"g","role":"pantry"}],"steps":["Mix yogurt with honey.","Spread on a lined tray.","Scatter berries and chocolate.","Freeze 3 hr, then break into shards."],"id":92},{"name":"Berry Smoothie","category":"drink","cuisine":"Modern","baseProtein":"none","servings":4,"timeMins":5,"tags":["vegetarian","gluten-free"],"flags":[],"ingredients":[{"item":"frozen berries","qty":300.0,"unit":"g","role":"fruit"},{"item":"banana","qty":2.0,"unit":"whole","role":"fruit"},{"item":"greek yogurt","qty":200.0,"unit":"g","role":"dairy"},{"item":"milk","qty":300.0,"unit":"ml","role":"dairy"},{"item":"honey","qty":1.0,"unit":"tbsp","role":"pantry"}],"steps":["Add everything to a blender.","Blend until smooth.","Add milk to loosen if needed.","Pour and serve."],"id":93},{"name":"Green Smoothie","category":"drink","cuisine":"Modern","baseProtein":"none","servings":4,"timeMins":5,"tags":["vegetarian","vegan","gluten-free","dairy-free"],"flags":[],"ingredients":[{"item":"spinach","qty":100.0,"unit":"g","role":"veg"},{"item":"banana","qty":2.0,"unit":"whole","role":"fruit"},{"item":"apple","qty":1.0,"unit":"whole","role":"fruit"},{"item":"oat milk","qty":400.0,"unit":"ml","role":"dairy"},{"item":"chia seeds","qty":1.0,"unit":"tbsp","role":"pantry"}],"steps":["Add the spinach and liquid first.","Add the fruit.","Blend until smooth.","Serve chilled."],"id":94},{"name":"Iced Coffee","category":"drink","cuisine":"Modern","baseProtein":"none","servings":4,"timeMins":5,"tags":["vegetarian","vegan","gluten-free","dairy-free"],"flags":[],"ingredients":[{"item":"coffee","qty":400.0,"unit":"ml","role":"pantry"},{"item":"oat milk","qty":300.0,"unit":"ml","role":"dairy"},{"item":"ice","qty":12.0,"unit":"cube","role":"other"},{"item":"maple syrup","qty":2.0,"unit":"tbsp","role":"pantry"}],"steps":["Brew and cool the coffee.","Fill glasses with ice.","Pour over coffee and oat milk.","Sweeten with syrup."],"id":95},{"name":"Homemade Lemonade","category":"drink","cuisine":"British","baseProtein":"none","servings":4,"timeMins":10,"tags":["vegetarian","vegan","gluten-free","dairy-free"],"flags":[],"ingredients":[{"item":"lemon","qty":4.0,"unit":"whole","role":"fruit"},{"item":"sugar","qty":120.0,"unit":"g","role":"pantry"},{"item":"water","qty":1.0,"unit":"l","role":"pantry"},{"item":"ice","qty":12.0,"unit":"cube","role":"other"},{"item":"mint","qty":6.0,"unit":"leaf","role":"herb"}],"steps":["Juice the lemons.","Dissolve the sugar in a little warm water.","Combine with the rest of the water.","Serve over ice with mint."],"id":96},{"name":"Hot Chocolate","category":"drink","cuisine":"British","baseProtein":"none","servings":4,"timeMins":10,"tags":["vegetarian"],"flags":[],"ingredients":[{"item":"milk","qty":800.0,"unit":"ml","role":"dairy"},{"item":"dark chocolate","qty":120.0,"unit":"g","role":"pantry"},{"item":"cocoa powder","qty":2.0,"unit":"tbsp","role":"pantry"},{"item":"sugar","qty":2.0,"unit":"tbsp","role":"pantry"}],"steps":["Warm the milk gently.","Whisk in the chocolate and cocoa.","Sweeten to taste.","Pour into mugs."],"id":97},{"name":"Mango Lassi","category":"drink","cuisine":"Indian","baseProtein":"none","servings":4,"timeMins":5,"tags":["vegetarian","gluten-free"],"flags":[],"ingredients":[{"item":"mango","qty":2.0,"unit":"whole","role":"fruit"},{"item":"natural yogurt","qty":400.0,"unit":"g","role":"dairy"},{"item":"milk","qty":200.0,"unit":"ml","role":"dairy"},{"item":"honey","qty":2.0,"unit":"tbsp","role":"pantry"},{"item":"cardamom","qty":1.0,"unit":"pinch","role":"pantry"}],"steps":["Peel and chop the mango.","Blend with yogurt and milk.","Sweeten with honey and cardamom.","Serve chilled."],"id":98},{"name":"Fruit Crumble","category":"dessert","cuisine":"British","baseProtein":"none","servings":4,"timeMins":50,"tags":["vegetarian"],"flags":[],"ingredients":[{"item":"apple","qty":4.0,"unit":"whole","role":"fruit"},{"item":"mixed berries","qty":200.0,"unit":"g","role":"fruit"},{"item":"flour","qty":150.0,"unit":"g","role":"carb"},{"item":"butter","qty":100.0,"unit":"g","role":"dairy"},{"item":"sugar","qty":100.0,"unit":"g","role":"pantry"},{"item":"oats","qty":50.0,"unit":"g","role":"carb"}],"steps":["Stew the apple with a little sugar in a dish.","Rub flour, butter and oats into a crumble.","Scatter over the fruit.","Bake at 180C for 35 min."],"id":99},{"name":"Chocolate Mug Cake","category":"dessert","cuisine":"Modern","baseProtein":"none","servings":4,"timeMins":5,"tags":["vegetarian"],"flags":[],"ingredients":[{"item":"flour","qty":4.0,"unit":"tbsp","role":"carb"},{"item":"cocoa powder","qty":2.0,"unit":"tbsp","role":"pantry"},{"item":"sugar","qty":3.0,"unit":"tbsp","role":"pantry"},{"item":"milk","qty":3.0,"unit":"tbsp","role":"dairy"},{"item":"egg","qty":1.0,"unit":"whole","role":"protein"},{"item":"butter","qty":2.0,"unit":"tbsp","role":"dairy"}],"steps":["Mix everything in a large mug.","Microwave 90 seconds.","Check it is set.","Eat warm."],"id":100},{"name":"Rice Pudding","category":"dessert","cuisine":"British","baseProtein":"none","servings":4,"timeMins":60,"tags":["vegetarian","gluten-free"],"flags":[],"ingredients":[{"item":"pudding rice","qty":150.0,"unit":"g","role":"carb"},{"item":"milk","qty":800.0,"unit":"ml","role":"dairy"},{"item":"sugar","qty":60.0,"unit":"g","role":"pantry"},{"item":"nutmeg","qty":1.0,"unit":"pinch","role":"pantry"},{"item":"jam","qty":4.0,"unit":"tbsp","role":"pantry"}],"steps":["Mix rice, milk and sugar in a dish.","Grate over nutmeg.","Bake at 150C for 1 hr, stirring once.","Serve with a spoon of jam."],"id":101},{"name":"Eton Mess","category":"dessert","cuisine":"British","baseProtein":"none","servings":4,"timeMins":10,"tags":["vegetarian","gluten-free"],"flags":[],"ingredients":[{"item":"strawberries","qty":400.0,"unit":"g","role":"fruit"},{"item":"double cream","qty":300.0,"unit":"ml","role":"dairy"},{"item":"meringue nest","qty":4.0,"unit":"whole","role":"carb"},{"item":"icing sugar","qty":1.0,"unit":"tbsp","role":"pantry"}],"steps":["Whip the cream to soft peaks.","Crush the meringues.","Fold in most of the strawberries.","Layer into glasses and top with the rest."],"id":102}],"deals":[{"key":"chicken breast","shop":"Tesco","unit":"kg","normal":6.5,"deal":4.5,"until":"Sun"},{"key":"chicken thigh","shop":"Aldi","unit":"kg","normal":4.2,"deal":2.99,"until":"Wed"},{"key":"beef mince","shop":"Sainsbury's","unit":"kg","normal":6.0,"deal":4.0,"until":"Sun"},{"key":"beef strips","shop":"Morrisons","unit":"kg","normal":9.0,"deal":6.5,"until":"Tue"},{"key":"stewing beef","shop":"ASDA","unit":"kg","normal":8.0,"deal":5.5,"until":"Sun"},{"key":"pork sausage","shop":"Lidl","unit":"pack","normal":2.5,"deal":1.49,"until":"Sat"},{"key":"pork loin","shop":"Tesco","unit":"kg","normal":6.5,"deal":4.75,"until":"Mon"},{"key":"pork mince","shop":"Aldi","unit":"kg","normal":4.5,"deal":3.29,"until":"Wed"},{"key":"pancetta","shop":"Sainsbury's","unit":"pack","normal":2.2,"deal":1.5,"until":"Fri"},{"key":"bacon","shop":"ASDA","unit":"pack","normal":2.8,"deal":1.75,"until":"Sat"},{"key":"diced lamb","shop":"Morrisons","unit":"kg","normal":11.0,"deal":8.0,"until":"Sun"},{"key":"lamb mince","shop":"Tesco","unit":"kg","normal":8.5,"deal":6.5,"until":"Sun"},{"key":"salmon fillet","shop":"Aldi","unit":"pack","normal":4.49,"deal":3.29,"until":"Thu"},{"key":"white fish fillet","shop":"Lidl","unit":"pack","normal":3.5,"deal":2.49,"until":"Thu"},{"key":"smoked haddock","shop":"Sainsbury's","unit":"pack","normal":4.0,"deal":3.0,"until":"Thu"},{"key":"tuna","shop":"ASDA","unit":"tin","normal":1.2,"deal":0.85,"until":"Mon"},{"key":"king prawns","shop":"Tesco","unit":"pack","normal":3.5,"deal":2.5,"until":"Fri"},{"key":"firm tofu","shop":"Sainsbury's","unit":"pack","normal":1.8,"deal":1.2,"until":"Wed"},{"key":"halloumi","shop":"Aldi","unit":"pack","normal":2.2,"deal":1.69,"until":"Tue"},{"key":"paneer","shop":"Tesco","unit":"pack","normal":2.0,"deal":1.5,"until":"Tue"},{"key":"chickpeas","shop":"Lidl","unit":"tin","normal":0.55,"deal":0.39,"until":"Mon"},{"key":"kidney beans","shop":"ASDA","unit":"tin","normal":0.55,"deal":0.39,"until":"Mon"},{"key":"black beans","shop":"Tesco","unit":"tin","normal":0.85,"deal":0.59,"until":"Mon"},{"key":"red lentils","shop":"Aldi","unit":"kg","normal":1.8,"deal":1.29,"until":"Mon"},{"key":"egg","shop":"Morrisons","unit":"dozen","normal":2.5,"deal":1.95,"until":"Wed"},{"key":"greek yogurt","shop":"Sainsbury's","unit":"kg","normal":2.2,"deal":1.5,"until":"Thu"},{"key":"cheddar","shop":"Aldi","unit":"kg","normal":6.0,"deal":4.5,"until":"Tue"},{"key":"mozzarella","shop":"Lidl","unit":"pack","normal":0.85,"deal":0.59,"until":"Tue"},{"key":"milk","shop":"Tesco","unit":"l","normal":1.45,"deal":1.1,"until":"Daily"},{"key":"double cream","shop":"ASDA","unit":"pot","normal":1.2,"deal":0.85,"until":"Fri"},{"key":"potato","shop":"Aldi","unit":"kg","normal":1.0,"deal":0.65,"until":"Mon"},{"key":"new potatoes","shop":"Tesco","unit":"kg","normal":1.5,"deal":1.0,"until":"Mon"},{"key":"sweet potato","shop":"Lidl","unit":"kg","normal":1.4,"deal":0.99,"until":"Mon"},{"key":"carrot","shop":"ASDA","unit":"kg","normal":0.5,"deal":0.35,"until":"Mon"},{"key":"onion","shop":"Aldi","unit":"kg","normal":0.85,"deal":0.59,"until":"Mon"},{"key":"broccoli","shop":"Morrisons","unit":"head","normal":0.7,"deal":0.49,"until":"Tue"},{"key":"pepper","shop":"Tesco","unit":"pack","normal":1.5,"deal":1.0,"until":"Tue"},{"key":"courgette","shop":"Sainsbury's","unit":"kg","normal":1.8,"deal":1.2,"until":"Tue"},{"key":"cherry tomatoes","shop":"Aldi","unit":"pack","normal":0.85,"deal":0.59,"until":"Wed"},{"key":"chopped tomatoes","shop":"Lidl","unit":"tin","normal":0.45,"deal":0.32,"until":"Mon"},{"key":"spinach","shop":"ASDA","unit":"bag","normal":0.9,"deal":0.65,"until":"Wed"},{"key":"mushroom","shop":"Tesco","unit":"pack","normal":1.0,"deal":0.69,"until":"Wed"},{"key":"banana","shop":"Aldi","unit":"kg","normal":0.9,"deal":0.68,"until":"Daily"},{"key":"apple","shop":"Lidl","unit":"kg","normal":1.3,"deal":0.95,"until":"Daily"},{"key":"mixed berries","shop":"Sainsbury's","unit":"pack","normal":2.5,"deal":1.75,"until":"Thu"},{"key":"strawberries","shop":"Tesco","unit":"pack","normal":2.2,"deal":1.5,"until":"Fri"},{"key":"avocado","shop":"ASDA","unit":"pack","normal":1.8,"deal":1.2,"until":"Wed"},{"key":"basmati rice","shop":"Aldi","unit":"kg","normal":2.0,"deal":1.45,"until":"Mon"},{"key":"spaghetti","shop":"Lidl","unit":"pack","normal":0.75,"deal":0.5,"until":"Mon"},{"key":"penne","shop":"Tesco","unit":"pack","normal":0.75,"deal":0.5,"until":"Mon"},{"key":"egg noodles","shop":"ASDA","unit":"pack","normal":1.0,"deal":0.69,"until":"Mon"},{"key":"tortilla wraps","shop":"Sainsbury's","unit":"pack","normal":0.85,"deal":0.6,"until":"Mon"},{"key":"strong white flour","shop":"Aldi","unit":"kg","normal":0.85,"deal":0.59,"until":"Mon"},{"key":"porridge oats","shop":"Lidl","unit":"kg","normal":1.2,"deal":0.85,"until":"Mon"}],"subs":{"vegetarian":{"chicken":"firm tofu","beef":"soy mince","pork":"meat-free mince","lamb":"meat-free mince","fish":"marinated tofu","prawns":"king oyster mushroom","bacon":"smoked tofu","pancetta":"smoked tofu"},"vegan":{"chicken":"firm tofu","beef":"soy mince","pork":"meat-free mince","lamb":"meat-free mince","fish":"marinated tofu","prawns":"king oyster mushroom","eggs":"scrambled silken tofu","bacon":"smoked tofu","pancetta":"smoked tofu"},"pescatarian":{"chicken":"salmon fillet","beef":"white fish fillet","pork":"white fish fillet","lamb":"salmon fillet"}},"dairySubs":{"milk":"oat milk","double cream":"oat cream","cheddar":"vegan cheese","mozzarella":"vegan mozzarella","parmesan":"nutritional yeast","butter":"vegan spread","greek yogurt":"coconut yogurt","natural yogurt":"coconut yogurt","ricotta":"vegan cream cheese","soured cream":"vegan soured cream","buttermilk":"oat milk + lemon","bechamel sauce":"vegan white sauce","caesar dressing":"vegan dressing","mayonnaise":"vegan mayo","pesto":"vegan pesto"},"defaultServings":4};
+
+/* ---------- persistence (safe: falls back to memory) ---------- */
+const Store = (()=>{ let mem={}; return {
+  get(k,d){ try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v);}catch(e){return (k in mem)?mem[k]:d;} },
+  set(k,v){ try{localStorage.setItem(k,JSON.stringify(v));}catch(e){mem[k]=v;} }
+};})();
+
+/* ---------- config ---------- */
+const DIET_DEFS = [
+  {id:"high-protein",label:"High protein"},
+  {id:"vegetarian",label:"Vegetarian"},
+  {id:"vegan",label:"Vegan"},
+  {id:"pescatarian",label:"Pescatarian"},
+  {id:"gluten-free",label:"Gluten-free"},
+  {id:"dairy-free",label:"Dairy-free"},
+];
+const MEAL_DEFS = [
+  {id:"dinner",label:"Dinners",def:7,max:7},
+  {id:"breakfast",label:"Breakfasts",def:7,max:14},
+  {id:"lunch",label:"Lunches",def:5,max:14},
+  {id:"snack",label:"Snacks",def:3,max:14},
+  {id:"bread",label:"Breads",def:1,max:7},
+  {id:"drink",label:"Drinks",def:3,max:14},
+  {id:"dessert",label:"Desserts",def:2,max:7},
+];
+const DAYS=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+
+let state = Object.assign({
+  people:2,
+  diets:[],
+  meals:{dinner:{on:true,n:7},breakfast:{on:false,n:7},lunch:{on:false,n:5},
+         snack:{on:false,n:3},bread:{on:false,n:1},drink:{on:false,n:3},dessert:{on:false,n:2}},
+  plan:null
+}, Store.get("larder", {}));
+
+/* ---------- helpers ---------- */
+const norm = s => s.toLowerCase().trim();
+function bestDeal(item){
+  const n = norm(item);
+  let best=null;
+  for(const d of DATA.deals){ if(n.includes(d.key)){ const sav=d.normal-d.deal; if(!best||sav>best.sav) best={...d,sav}; } }
+  return best;
+}
+function activeMeatSwap(base){
+  if(state.diets.includes("vegan") && DATA.subs.vegan[base]) return DATA.subs.vegan[base];
+  if(state.diets.includes("vegetarian") && DATA.subs.vegetarian[base]) return DATA.subs.vegetarian[base];
+  if(state.diets.includes("pescatarian") && DATA.subs.pescatarian[base]) return DATA.subs.pescatarian[base];
+  return null;
+}
+const PROTEIN_WORD={chicken:"chicken",beef:"beef",pork:"pork",lamb:"lamb",fish:"fish",prawns:"prawns",eggs:"eggs"};
+
+/* Eligibility: can this recipe satisfy ALL active diets (possibly via swap)? */
+function eligible(r){
+  const has = t => r.tags.includes(t);
+  const hasDairy = r.ingredients.some(i=>i.role==="dairy");
+  for(const d of state.diets){
+    if(d==="vegetarian"){ if(!(has("vegetarian") || (DATA.subs.vegetarian[r.baseProtein] && !r.flags.includes("x-noveg")))) return false; }
+    else if(d==="vegan"){ if(!(has("vegan") || (DATA.subs.vegan[r.baseProtein] && !r.flags.includes("x-noveg") && !r.flags.includes("x-novegan")))) return false; }
+    else if(d==="pescatarian"){ const ok = has("pescatarian")||["fish","prawns","veg","none","eggs"].includes(r.baseProtein)||DATA.subs.pescatarian[r.baseProtein]; if(!ok) return false; }
+    else if(d==="high-protein"){ if(!has("high-protein")) return false; }
+    else if(d==="gluten-free"){ if(!has("gluten-free")) return false; }
+    else if(d==="dairy-free"){ if(!(has("dairy-free") || !hasDairy || state.diets.includes("vegan"))) return false; }
+  }
+  return true;
+}
+
+/* Adapt a recipe to the active diets: swap protein/dairy/egg + fill {protein} */
+function adapt(r){
+  const out = JSON.parse(JSON.stringify(r));
+  const notes=[];
+  const meat = activeMeatSwap(r.baseProtein);
+  let proteinLabel = PROTEIN_WORD[r.baseProtein] || null;
+  // main protein = first protein-role ingredient
+  let mainDone=false;
+  for(const ing of out.ingredients){
+    if(meat && ing.role==="protein" && !mainDone){
+      ing.from=ing.item; ing.item=meat; ing.swapped=true; mainDone=true; proteinLabel=meat;
+    }
+    if(state.diets.includes("vegan")){
+      if(/\begg\b|^egg/.test(norm(ing.item))){ ing.from=ing.from||ing.item; ing.item="silken tofu"; ing.swapped=true; }
+      const ds=DATA.dairySubs[norm(ing.item)];
+      if(ds){ ing.from=ing.from||ing.item; ing.item=ds; ing.swapped=true; }
+    }
+  }
+  if(meat) notes.push(`<b>${cap(r.baseProtein)} &rarr; ${meat}</b> for your ${swapReason()} setting.`);
+  if(state.diets.includes("vegan") && out.ingredients.some(i=>i.swapped && DATA.dairySubs[norm(i.from||"")]!==undefined))
+    notes.push("Dairy swapped for plant-based alternatives.");
+  // proteinLabel fallback for veg-base recipes that still use {protein}
+  if(!proteinLabel){ const fp=out.ingredients.find(i=>i.role==="protein"); proteinLabel = fp? fp.item : "the filling"; }
+  out.steps = out.steps.map(s=>s.replace(/\{protein\}/g, proteinLabel));
+  out.notes = notes;
+  return out;
+}
+function swapReason(){
+  if(state.diets.includes("vegan")) return "vegan";
+  if(state.diets.includes("vegetarian")) return "vegetarian";
+  if(state.diets.includes("pescatarian")) return "pescatarian";
+  return "dietary";
+}
+const cap = s => s.charAt(0).toUpperCase()+s.slice(1);
+
+/* Deal score: how deal-heavy is this recipe's basket */
+function dealScore(r){
+  let s=0; for(const ing of r.ingredients){ const d=bestDeal(ing.item); if(d) s+=d.sav; }
+  return s;
+}
+
+/* ---------- generate ---------- */
+function pick(category, n){
+  let pool = DATA.recipes.filter(r=>r.category===category && eligible(r));
+  // sort by deal score (desc) with light shuffle so weeks vary
+  pool = pool.map(r=>({r, score:dealScore(r)+Math.random()*0.3}))
+             .sort((a,b)=>b.score-a.score).map(x=>x.r);
+  const chosen=[];
+  for(const r of pool){ if(chosen.length>=n) break; chosen.push(r); }
+  // if not enough eligible, allow repeats to fill
+  let i=0; while(chosen.length<n && pool.length){ chosen.push(pool[i%pool.length]); i++; }
+  return chosen.map(adapt);
+}
+function generate(){
+  const plan={};
+  for(const m of MEAL_DEFS){
+    const cfg=state.meals[m.id];
+    if(cfg.on && cfg.n>0) plan[m.id]=pick(m.id,cfg.n);
+  }
+  state.plan=plan;
+  Store.set("larder", state);
+  renderResult();
+}
+
+/* ---------- shopping list ---------- */
+function shoppingList(){
+  const factor = state.people / DATA.defaultServings;
+  const agg = {};
+  const allMeals = Object.values(state.plan).flat();
+  for(const r of allMeals){
+    for(const ing of r.ingredients){
+      const key = norm(ing.item)+"|"+ing.unit;
+      if(!agg[key]) agg[key]={item:ing.item,unit:ing.unit,qty:0,role:ing.role};
+      agg[key].qty += ing.qty*factor;
+    }
+  }
+  const items = Object.values(agg).map(x=>{
+    const d=bestDeal(x.item);
+    return {...x, qty:roundQty(x.qty), deal:d};
+  });
+  // order by role grouping
+  const order=["protein","veg","fruit","carb","dairy","pantry","herb","other"];
+  items.sort((a,b)=> (order.indexOf(a.role)-order.indexOf(b.role)) || a.item.localeCompare(b.item));
+  const onDeal = items.filter(i=>i.deal).length;
+  const saving = items.reduce((s,i)=> s + (i.deal? i.deal.sav : 0), 0);
+  return {items,onDeal,saving};
+}
+function roundQty(q){ if(q>=10) return Math.round(q); if(q>=1) return Math.round(q*2)/2; return Math.round(q*100)/100; }
+const ROLE_LABEL={protein:"Meat, fish & protein",veg:"Fruit & veg",fruit:"Fruit & veg",carb:"Bakery & cupboard",dairy:"Chilled & dairy",pantry:"Cupboard",herb:"Herbs & spices",other:"Other"};
+
+/* ---------- rendering ---------- */
+function el(html){ const t=document.createElement("template"); t.innerHTML=html.trim(); return t.content.firstChild; }
+function fmt(p){ return "£"+p.toFixed(2); }
+
+function renderControls(){
+  document.getElementById("pVal").textContent=state.people;
+  const dc=document.getElementById("diets"); dc.innerHTML="";
+  DIET_DEFS.forEach(d=>{
+    const b=el(`<button class="chip" aria-pressed="${state.diets.includes(d.id)}">${d.label}</button>`);
+    b.onclick=()=>{ const i=state.diets.indexOf(d.id); if(i<0)state.diets.push(d.id); else state.diets.splice(i,1); renderControls(); Store.set("larder",state); };
+    dc.appendChild(b);
+  });
+  const mc=document.getElementById("meals"); mc.innerHTML="";
+  MEAL_DEFS.forEach(m=>{
+    const cfg=state.meals[m.id];
+    const row=el(`<div class="meal" data-on="${cfg.on}">
+      <button class="tog" aria-pressed="${cfg.on}">${m.label}</button>
+      <span class="mini"><button class="dn" aria-label="Fewer">&minus;</button><span class="mv">${cfg.n}</span><button class="up" aria-label="More">+</button></span>
+    </div>`);
+    row.querySelector(".tog").onclick=()=>{ cfg.on=!cfg.on; renderControls(); Store.set("larder",state); };
+    row.querySelector(".dn").onclick=()=>{ cfg.n=Math.max(1,cfg.n-1); renderControls(); Store.set("larder",state); };
+    row.querySelector(".up").onclick=()=>{ cfg.n=Math.min(m.max,cfg.n+1); renderControls(); Store.set("larder",state); };
+    mc.appendChild(row);
+  });
+}
+
+function renderResult(){
+  if(!state.plan){ return; }
+  document.getElementById("result").hidden=false;
+  // saved chip
+  const sl=shoppingList();
+  document.getElementById("savedVal").textContent=fmt(sl.saving);
+  document.getElementById("listCount").textContent="("+sl.items.length+")";
+  renderWeek();
+  renderList(sl);
+  renderDeals();
+  document.getElementById("result").scrollIntoView({behavior:"smooth",block:"start"});
+}
+
+function slotHTML(r){
+  const d=r.ingredients.some(i=>bestDeal(i.item));
+  const tag=r.tags.includes("high-protein")?"high protein":(r.tags.includes("vegan")?"vegan":(r.tags.includes("vegetarian")?"veg":""));
+  const dealsN=r.ingredients.filter(i=>bestDeal(i.item)).length;
+  return `<div class="cat">${r.category}</div>
+    <div class="nm">${r.name}</div>
+    <div class="meta">
+      <span>${r.timeMins} min</span>
+      ${tag?`<span class="tagline">${tag}</span>`:""}
+      ${dealsN?`<span class="dealdot">${dealsN} on deal</span>`:""}
+    </div>`;
+}
+
+function renderWeek(){
+  const wrap=document.getElementById("tabWeek"); wrap.innerHTML="";
+  const dinners=state.plan.dinner||[];
+  if(dinners.length){
+    const grid=el(`<div class="daygrid"></div>`);
+    dinners.forEach((r,i)=>{
+      const card=el(`<div class="daycard"><div class="day">${DAYS[i]||("Day "+(i+1))}</div></div>`);
+      const slot=el(`<button class="slot">${slotHTML(r)}</button>`);
+      slot.onclick=()=>openRecipe(r);
+      card.appendChild(slot); grid.appendChild(card);
+    });
+    wrap.appendChild(grid);
+  }
+  MEAL_DEFS.filter(m=>m.id!=="dinner").forEach(m=>{
+    const list=state.plan[m.id]; if(!list||!list.length) return;
+    const sec=el(`<div class="section"><h3>${m.label} <span class="pill">${list.length}</span></h3><div class="cards"></div></div>`);
+    const cards=sec.querySelector(".cards");
+    list.forEach(r=>{
+      const c=el(`<button class="minicard"><div class="nm">${r.name}</div><div class="meta">${slotMeta(r)}</div></button>`);
+      c.onclick=()=>openRecipe(r); cards.appendChild(c);
+    });
+    wrap.appendChild(sec);
+  });
+}
+function slotMeta(r){
+  const dealsN=r.ingredients.filter(i=>bestDeal(i.item)).length;
+  return `<span>${r.timeMins} min</span> ${dealsN?`<span class="dealdot">${dealsN} on deal</span>`:""}`;
+}
+
+function renderList(sl){
+  const wrap=document.getElementById("tabList"); wrap.innerHTML="";
+  if(!sl.items.length){ wrap.innerHTML=`<div class="empty"><div class="big">Nothing planned yet</div>Generate a week to build your list.</div>`; return; }
+  const basket=el(`<div class="basket"></div>`);
+  const head=el(`<div class="head">
+    <div class="stat"><div class="v">${sl.items.length}</div><div class="k">items</div></div>
+    <div class="stat"><div class="v">${sl.onDeal}</div><div class="k">on deal this week</div></div>
+    <div class="stat"><div class="v save">${fmt(sl.saving)}</div><div class="k">est. saving*</div></div>
+  </div>`);
+  basket.appendChild(head);
+  const ul=el(`<ul class="glist"></ul>`);
+  let lastGroup="";
+  sl.items.forEach(it=>{
+    const g=ROLE_LABEL[it.role]||"Other";
+    if(g!==lastGroup){ ul.appendChild(el(`<li class="grp">${g}</li>`)); lastGroup=g; }
+    const qty = it.unit==="whole"?`${it.qty}`:`${it.qty} ${it.unit}`;
+    const sticker = it.deal? `<span class="sticker"><small>${fmt(it.deal.normal)}</small>${fmt(it.deal.deal)} · ${it.deal.shop}</span>`:"";
+    ul.appendChild(el(`<li class="gitem"><span class="it" style="text-transform:capitalize">${it.item}</span><span class="qt">${qty}</span>${sticker}</li>`));
+  });
+  basket.appendChild(ul);
+  wrap.appendChild(basket);
+  const ex=el(`<div class="export"><button class="btn" id="copyList">Copy list</button><button class="btn" id="csvList">Download CSV</button></div>`);
+  wrap.appendChild(ex);
+  ex.querySelector("#copyList").onclick=()=>copyList(sl);
+  ex.querySelector("#csvList").onclick=()=>csvList(sl);
+  wrap.appendChild(el(`<div class="foot" style="margin-top:14px">*Indicative saving = sum of this week's deal reductions on matched items. It is not a full basket price, because pack sizes vary by retailer.</div>`));
+}
+function listText(sl){
+  return sl.items.map(it=>{
+    const qty=it.unit==="whole"?`${it.qty}`:`${it.qty} ${it.unit}`;
+    return `- ${it.item} (${qty})${it.deal?`  [${fmt(it.deal.deal)} at ${it.deal.shop}]`:""}`;
+  }).join("\n");
+}
+function copyList(sl){ const t="Shopping list — Larder\n\n"+listText(sl)+`\n\nEst. saving from deals: ${fmt(sl.saving)}`;
+  navigator.clipboard?.writeText(t).then(()=>toast("List copied")).catch(()=>toast("Copy failed")); }
+function csvList(sl){
+  const rows=[["item","quantity","unit","deal_price","retailer"]].concat(
+    sl.items.map(it=>[it.item,it.qty,it.unit,it.deal?it.deal.deal:"",it.deal?it.deal.shop:""]));
+  const csv=rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(",")).join("\n");
+  const blob=new Blob([csv],{type:"text/csv"}); const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob); a.download="larder-shopping-list.csv"; a.click(); URL.revokeObjectURL(a.href);
+}
+
+function renderDeals(){
+  const wrap=document.getElementById("tabDeals"); wrap.innerHTML="";
+  const used=new Set(); Object.values(state.plan).flat().forEach(r=>r.ingredients.forEach(i=>{const d=bestDeal(i.item); if(d)used.add(d.key);}));
+  const grid=el(`<div class="dealgrid"></div>`);
+  DATA.deals.slice().sort((a,b)=>(b.normal-b.deal)-(a.normal-a.deal)).forEach(d=>{
+    const inPlan=used.has(d.key);
+    const card=el(`<div class="dealcard" style="${inPlan?'border-color:var(--coral);box-shadow:0 0 0 1px var(--coral),var(--shadow)':''}">
+      <div class="until">${d.until}</div>
+      <div class="shop">${d.shop}</div>
+      <div class="it">${d.key}</div>
+      <div class="px"><span class="now">${fmt(d.deal)}</span><span class="was">${fmt(d.normal)}</span><span class="qt mono" style="color:var(--muted);font-size:11px">/${d.unit}</span></div>
+      ${inPlan?`<div class="dealdot" style="margin-top:8px">in your plan</div>`:""}
+    </div>`);
+    grid.appendChild(card);
+  });
+  wrap.appendChild(el(`<div class="foot" style="margin:0 0 14px">Sample weekly deals. Cards outlined in coral are used in this week's plan.</div>`));
+  wrap.appendChild(grid);
+}
+
+/* ---------- recipe modal ---------- */
+function openRecipe(r){
+  document.getElementById("mTitle").textContent=r.name;
+  const factor = state.people/DATA.defaultServings;
+  const body=document.getElementById("mBody");
+  const meta=`<div class="mmeta">
+    <span class="tagline">${r.cuisine}</span>
+    <span class="tagline">${r.timeMins} min</span>
+    <span class="tagline">serves ${state.people}</span>
+    ${r.tags.includes("high-protein")?`<span class="tagline">high protein</span>`:""}
+  </div>`;
+  const notes = r.notes.length? `<div class="note">${r.notes.join("<br>")}</div>`:"";
+  const ings = r.ingredients.map(i=>{
+    const q = roundQty(i.qty*factor);
+    const qty = i.unit==="whole"?`${q}`:`${q} ${i.unit}`;
+    const d=bestDeal(i.item);
+    return `<li><span class="q">${qty}</span><span style="text-transform:capitalize">${i.item}</span>
+      ${i.swapped?`<span class="swapd">swapped</span>`:""}
+      ${d?`<span class="sticker" style="margin-left:auto">${fmt(d.deal)} · ${d.shop}</span>`:""}</li>`;
+  }).join("");
+  const steps = r.steps.map(s=>`<li>${s}</li>`).join("");
+  body.innerHTML = meta+notes+
+    `<div class="msec">Ingredients &middot; scaled for ${state.people}</div><ul class="ing">${ings}</ul>
+     <div class="msec">Method</div><ol class="steps">${steps}</ol>`;
+  const scrim=document.getElementById("scrim"); scrim.dataset.open="true"; document.body.style.overflow="hidden";
+}
+function closeModal(){ document.getElementById("scrim").dataset.open="false"; document.body.style.overflow=""; }
+
+/* ---------- toast ---------- */
+let toastT;
+function toast(msg){ let t=document.getElementById("toast"); if(!t){t=el(`<div id="toast" style="position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 18px;border-radius:11px;font-weight:600;z-index:99;box-shadow:var(--shadow)"></div>`);document.body.appendChild(t);} t.textContent=msg; t.style.opacity="1"; clearTimeout(toastT); toastT=setTimeout(()=>t.style.opacity="0",1600); }
+
+/* ---------- wiring ---------- */
+document.getElementById("pMinus").onclick=()=>{state.people=Math.max(1,state.people-1);renderControls();Store.set("larder",state);if(state.plan)renderResult();};
+document.getElementById("pPlus").onclick=()=>{state.people=Math.min(12,state.people+1);renderControls();Store.set("larder",state);if(state.plan)renderResult();};
+document.getElementById("gen").onclick=generate;
+document.getElementById("mClose").onclick=closeModal;
+document.getElementById("scrim").onclick=e=>{ if(e.target.id==="scrim") closeModal(); };
+document.addEventListener("keydown",e=>{ if(e.key==="Escape") closeModal(); });
+document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{
+  document.querySelectorAll(".tab").forEach(x=>x.setAttribute("aria-selected", x===t));
+  document.getElementById("tabWeek").hidden = t.dataset.tab!=="week";
+  document.getElementById("tabList").hidden = t.dataset.tab!=="list";
+  document.getElementById("tabDeals").hidden = t.dataset.tab!=="deals";
+});
+
+renderControls();
+if(state.plan) renderResult();
+
+/* ---------- PWA service worker (no-op in sandbox, active when hosted) ---------- */
+if("serviceWorker" in navigator){ window.addEventListener("load",()=>{ navigator.serviceWorker.register("sw.js").catch(()=>{}); }); }
+</script>
+</body>
+</html>
